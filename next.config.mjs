@@ -73,6 +73,9 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/dres/real-ronaldo-2014", destination: "/dresovi/igrac/ronaldo/", permanent: true },
+      // Igor 30.11.: duplikati (isti dres dvaput) → ostaje stariji proizvod
+      { source: "/dres/real-madrid-mbappe-nr10-bijeli-2026-27", destination: "/dres/real-mbappe-bijeli-2026/", permanent: true },
+      { source: "/dres/francuska-mbappe-nr10-mint-zeleni", destination: "/dres/francuska-mbappe-zeleni-sp-2026/", permanent: true },
       { source: "/dres/psg-ronaldinho-retro", destination: "/dresovi/igrac/ronaldinho/", permanent: true },
       { source: "/dres/manchester-city-crni", destination: "/dresovi/", permanent: true },
       { source: "/dres/milan-ibrahimovic", destination: "/dresovi/", permanent: true },
