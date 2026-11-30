@@ -119,7 +119,7 @@ export function NoviCategoryLinks({ links, locale }: { links: { href: string; hr
 
 /** SEO (Igor 30.11.): svi dresovi kao tekstualni linkovi po klubu — nova naslovnica u HTML-u
  *  ima samo 24 kartice ("Prikaži više"), pa Google nije vidio ponudu. Diskretno, na dnu. */
-export function NoviAllJerseys({ groups, locale }: { groups: { klub: string; items: { slug: string; name: string }[] }[]; locale: Locale }) {
+export function NoviAllJerseys({ groups, locale }: { groups: { klub: string; href?: string; items: { slug: string; name: string }[] }[]; locale: Locale }) {
   const en = locale === "en";
   if (!groups.length) return null;
   return (
@@ -128,7 +128,13 @@ export function NoviAllJerseys({ groups, locale }: { groups: { klub: string; ite
       <div className="mt-5 columns-1 gap-8 sm:columns-2 lg:columns-4">
         {groups.map((g) => (
           <div key={g.klub} className="mb-5 break-inside-avoid">
-            <p className="text-[13px] font-semibold text-white/70">{g.klub}</p>
+            {g.href ? (
+              <Link href={g.href} className="text-[13px] font-semibold text-white/70 transition-colors hover:text-[#e8ff3c]">
+                {g.klub} dresovi
+              </Link>
+            ) : (
+              <p className="text-[13px] font-semibold text-white/70">{g.klub}</p>
+            )}
             <ul className="mt-1.5 space-y-1">
               {g.items.map((it) => (
                 <li key={it.slug}>

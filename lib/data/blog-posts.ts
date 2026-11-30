@@ -38,7 +38,7 @@ export const blogPosts: BlogPost[] = [
     description:
       "Pregled najljepših i najtraženijih nogometnih dresova za 2026. — od reprezentativnih klasika do najnovijih klupskih modela.",
     publishedAt: "2026-06-10",
-    relatedSlugs: ["hrvatska-modric-2026", "real-madrid-mbappe-nr10-bijeli-2026-27", "barcelona-yamal-domaci"],
+    relatedSlugs: ["hrvatska-modric-2026", "real-mbappe-bijeli-2026", "barcelona-yamal-domaci"],
     paragraphs: [
       "Svaka nova sezona donosi val novih dizajna, a 2026. je posebno jaka godina za nogometne dresove. Reprezentacije su osvježile svoje komplete uoči velikih natjecanja, a klubovi su izbacili modele koji spajaju tradiciju i moderan kroj. Ako biraš dres koji će izgledati jednako dobro na tribini i u gradu, ovo je sezona u kojoj imaš puno odličnih opcija. U ovom pregledu izdvajamo modele koji se najviše traže i koji najbolje stoje i djeci i odraslima.",
       "Na vrhu liste je Hrvatska Modrić 2026 — dres koji je apsolutni hit kod nas. Spaja prepoznatljivi kockasti identitet reprezentacije i ime igrača koji je obilježio cijelu generaciju. Uz njega, najnoviji Real Madrid Mbappé model privlači sve koji prate Ligu prvaka, dok Barcelona Yamal domaći dres nosi onaj svjež, mladenački karakter nove ere katalonskog kluba. Ovi modeli najbrže odlaze čim nova tura stigne, pa se isplati ne čekati predugo.",
@@ -52,10 +52,10 @@ export const blogPosts: BlogPost[] = [
     description:
       "Usporedba dječjeg dresa i kompleta (dres + hlačice + lopta + kapa) uz savjete kako odabrati pravi poklon za malog navijača.",
     publishedAt: "2026-06-14",
-    relatedSlugs: ["hrvatska-modric-komplet", "hrvatska-modric-2026", "barcelona-yamal-domaci"],
+    relatedSlugs: ["hrvatska-modric-2026", "barcelona-yamal-domaci"],
     paragraphs: [
       "Kad kupuješ dres za dijete, prva dilema je gotovo uvijek ista: uzeti samo dres ili cijeli komplet? Odgovor ovisi o tome za što ti dres treba. Ako dijete već ima hlačice i loptu i samo želi dres svog idola, klasična dječja varijanta dresa s hlačicama je sasvim dovoljna. Ako pak tražiš poklon koji ostavlja dojam — za rođendan, Božić ili kraj sezone — komplet je očiti izbor jer dolazi kao zaokružen paket.",
-      "Naš komplet uključuje dres, hlačice, loptu i kapu, sve u jednom paketu po cijeni od 40 €. To je odlična opcija upravo za poklone jer dijete dobije sve što mu treba za igru odmah iz kutije, bez dodatnog kupovanja. Mali navijači posebno vole kad uz dres dobiju i loptu s istim motivom — to čini cijeli poklon puno većim i uzbudljivijim nego sam dres.",
+      "Komplet složiš sam: dres s hlačicama (20 €) uz loptu i kapu kluba po izboru, svaki dodatak +10 €, pa dres + lopta + kapa stoji 40 €. Može i figura igrača u kutiji. Sve je na stranici [Složi svoj mix](/slozi-mix/). To je odlična opcija upravo za poklone jer dijete dobije sve što mu treba za igru odmah iz kutije, bez dodatnog kupovanja. Mali navijači posebno vole kad uz dres dobiju i loptu s istim motivom — to čini cijeli poklon puno većim i uzbudljivijim nego sam dres.",
       "Kod veličina vrijedi isto pravilo i za dres i za komplet: ne vodi se godinama nego visinom djeteta. Dječje veličine kreću od 104 pa sve do 176, a ako je dijete između dvije veličine, gotovo uvijek je bolje uzeti veću — dres koji je malo prostraniji nosit će se dulje i ugodniji je za trčanje. Ako nisi siguran, pošalji nam visinu djeteta na WhatsApp i predložit ćemo veličinu koja ima smisla.",
       "Bilo da odabereš samo dres ili cijeli komplet, dostava ide po cijeloj Hrvatskoj uz plaćanje pouzećem, pa ne plaćaš ništa unaprijed. Za poklone s rokom (rođendan, blagdani) javi nam datum na vrijeme i potrudit ćemo se da paket stigne prije. Komplet je najsigurnija opcija kad želiš da poklon izgleda potpuno i da dijete bude oduševljeno čim otvori kutiju.",
     ],
@@ -197,12 +197,7 @@ export const blogPosts: BlogPost[] = [
       "Kako odabrati veličinu dječjeg nogometnog dresa: tablica veličina 104–176 po visini, kako izmjeriti dijete, dres ili komplet, kad uzeti veću veličinu i što ako ne odgovara.",
     publishedAt: "2025-02-04",
     updatedAt: "2026-11-16",
-    relatedSlugs: [
-      "hrvatska-modric-komplet",
-      "barcelona-yamal-komplet",
-      "real-mbappe-komplet",
-      "hrvatska-modric-2026"
-    ],
+    relatedSlugs: ["hrvatska-modric-2026", "barcelona-yamal-domaci", "real-mbappe-bijeli-2026"],
     paragraphs: [
       "Odabir veličine dječjeg dresa najčešće je razlika između poklona koji se nosi svaki tjedan i komada koji ostane u ormaru. Dobra vijest je da ne trebaš pogađati. Uz jednu mjeru i par jednostavnih pravila pogodit ćeš veličinu iz prve, čak i kad kupuješ za dijete koje nije pored tebe.",
       "U ovom vodiču su naše dječje veličine s visinama, kako izmjeriti dijete u dvije minute, kada uzeti veću veličinu i što napraviti ako veličina ipak ne odgovara."
@@ -250,7 +245,7 @@ export const blogPosts: BlogPost[] = [
       {
         h2: "Dres s hlačicama ili cijeli komplet",
         paragraphs: [
-          "Dječji dres kratkih rukava kod nas dolazi s hlačicama, pa je odmah spreman za igru. Ako kupuješ poklon, pogledaj komplete: uz dres i hlačice dobiješ i loptu i kapu, sve za 40 €. Najčešće se biraju [Hrvatska Modrić komplet](/dres/hrvatska-modric-komplet/), [Barcelona Yamal komplet](/dres/barcelona-yamal-komplet/) i [Real Madrid Mbappé komplet](/dres/real-mbappe-komplet/).",
+          "Dječji dres kratkih rukava kod nas dolazi s hlačicama, pa je odmah spreman za igru. Ako kupuješ poklon, složi komplet: uz dres dodaj loptu i kapu kluba po izboru (svaki dodatak +10 €, dres + lopta + kapa = 40 €) ili figuru igrača u kutiji. Sve se slaže na stranici [Složi svoj mix](/slozi-mix/), a najčešće se biraju [Hrvatska Modrić 2026](/dres/hrvatska-modric-2026/), [Barcelona Yamal domaći](/dres/barcelona-yamal-domaci/) i [Real Madrid Mbappé 2026](/dres/real-mbappe-bijeli-2026/).",
           "Ako ne znaš što je bolje za tvoju situaciju, usporedbu imaš u članku [dres ili komplet za dijete](/blog/dres-ili-komplet-za-dijete/)."
         ]
       },
@@ -361,12 +356,7 @@ export const blogPosts: BlogPost[] = [
       "Kako naručiti nogometni dres online u Hrvatskoj: dresovi od 20 €, plaćanje pouzećem, dostava 2–5 radnih dana, odabir veličine i zamjena veličine unutar 14 dana.",
     publishedAt: "2025-04-20",
     updatedAt: "2026-11-16",
-    relatedSlugs: [
-      "hrvatska-modric-2026",
-      "barcelona-yamal-domaci",
-      "real-madrid-mbappe-nr10-bijeli-2026-27",
-      "hrvatska-modric-komplet"
-    ],
+    relatedSlugs: ["hrvatska-modric-2026", "barcelona-yamal-domaci", "real-mbappe-bijeli-2026"],
     paragraphs: [
       "Nogometni dres danas većina ljudi kupuje online, ali ponude se jako razlikuju: u cijeni, kvaliteti, roku dostave i u tome što se dogodi ako veličina ne odgovara. Prije nego što naručiš, isplati se znati na što gledati.",
       "U ovom vodiču prolazimo kroz sve što trebaš provjeriti, od plaćanja i dostave do veličina i kvalitete, i objašnjavamo kako narudžba ide kod nas u Dresifyju."
@@ -459,7 +449,7 @@ export const blogPosts: BlogPost[] = [
       {
         h2: "Odakle krenuti",
         paragraphs: [
-          "Ako ne znaš koji model uzeti, ovo su dobri prvi izbori: [Hrvatska Modrić 2026](/dres/hrvatska-modric-2026/), [Barcelona Yamal domaći](/dres/barcelona-yamal-domaci/) i [Real Madrid Mbappé 2026/27](/dres/real-madrid-mbappe-nr10-bijeli-2026-27/). Za djecu je najzahvalniji poklon [Hrvatska Modrić komplet](/dres/hrvatska-modric-komplet/).",
+          "Ako ne znaš koji model uzeti, ovo su dobri prvi izbori: [Hrvatska Modrić 2026](/dres/hrvatska-modric-2026/), [Barcelona Yamal domaći](/dres/barcelona-yamal-domaci/) i [Real Madrid Mbappé 2026](/dres/real-mbappe-bijeli-2026/). Za djecu je najzahvalniji poklon dres uz loptu i kapu — složi ga na stranici [Složi svoj mix](/slozi-mix/).",
           "Ako kupuješ za sebe, sve modele za odrasle imaš na stranici [dresovi za odrasle](/dresovi/kategorija/dresovi-za-odrasle/), a za klince u kategoriji [dječji dresovi i kompleti](/dresovi/kategorija/djecji-dresovi/)."
         ]
       }
@@ -534,7 +524,7 @@ export const blogPosts: BlogPost[] = [
       "Na što paziti pri kupnji nogometnog dresa — materijal, kroj, ušiveni detalji i razlika između jeftine kopije i kvalitetnog dresa koji traje.",
     publishedAt: "2026-08-08",
     updatedAt: "2026-11-16",
-    relatedSlugs: ["hrvatska-modric-2026", "barcelona-yamal-domaci", "real-madrid-mbappe-nr10-bijeli-2026-27"],
+    relatedSlugs: ["hrvatska-modric-2026", "barcelona-yamal-domaci", "real-mbappe-bijeli-2026"],
     paragraphs: [
       "Kad kupuješ nogometni dres online, teško je na prvu procijeniti kvalitetu jer sve fotografije izgledaju dobro. Zato se isplati znati na što obratiti pozornost. Prvo pravilo je materijal — kvalitetan dres izrađen je od prozračne, lagane tkanine koja odvodi znoj i ne lijepi se za tijelo. Takav dres jednako je ugodan i na terenu i u gradu, dok jeftine kopije često koriste tanak, plastičan materijal koji se brzo izliže i gubi boju nakon par pranja.",
       "Drugi znak kvalitete su detalji: ušiveni (a ne samo tiskani) grbovi, čisti šavovi i uredno postavljeno ime i broj igrača. Kod slabijih dresova brojevi se već nakon nekoliko pranja počnu ljuštiti, a rubovi tkanine se rasparaju. Dobar dres izgleda uredno i iz blizine — kad ga okreneš naopako, šavovi su čisti i ravni. To je razlika koja se ne vidi na fotki, ali se osjeti čim ga uzmeš u ruke.",
@@ -548,7 +538,7 @@ export const blogPosts: BlogPost[] = [
     description:
       "Kako odabrati nogometni dres ili komplet kao poklon za dijete — veličina, omiljeni igrač i savjeti da poklon bude pun pogodak.",
     publishedAt: "2026-08-11",
-    relatedSlugs: ["hrvatska-modric-komplet", "hrvatska-modric-2026", "barcelona-yamal-domaci"],
+    relatedSlugs: ["hrvatska-modric-2026", "barcelona-yamal-domaci"],
     paragraphs: [
       "Malo koji poklon oduševi dijete kao dres njegovog nogometnog idola. Bez obzira je li riječ o rođendanu, Božiću ili kraju sezone, dres je poklon koji dijete odmah želi obući i pokazati. Ključ dobrog poklona je pogoditi omiljenog igrača ili klub — ako znaš za koga dijete navija, pola posla je gotovo. Ako nisi siguran, reprezentativni dres Hrvatske gotovo je uvijek siguran izbor jer ga vole i mali i veliki navijači.",
       "Kad je poklon u pitanju, komplet često ostavlja jači dojam od samog dresa. Naš dječji komplet uključuje dres, hlačice, loptu i kapu u jednom paketu po cijeni od 40 €, pa dijete dobije sve što mu treba za igru odmah iz kutije. Lopta s istim motivom kao dres čini poklon puno većim i uzbudljivijim — a tebi olakšava jer ne moraš kupovati dodatke posebno.",
@@ -563,12 +553,7 @@ export const blogPosts: BlogPost[] = [
       "Kako odabrati Barcelona dres: domaći blaugrana, Yamal i posebna izdanja, retro modeli Messija, Ronaldinha i Ronalda R9, veličine za djecu i odrasle te održavanje.",
     publishedAt: "2026-08-14",
     updatedAt: "2026-11-16",
-    relatedSlugs: [
-      "barcelona-yamal-nr10-novi-domaci-2026-27",
-      "barcelona-yamal-domaci",
-      "barcelona-messi-cl-berlin",
-      "barcelona-yamal-komplet"
-    ],
+    relatedSlugs: ["barcelona-yamal-nr10-novi-domaci-2026-27", "barcelona-yamal-domaci", "barcelona-messi-cl-berlin"],
     paragraphs: [
       "Barcelona je jedan od klubova čiji se dresovi traže svake sezone, bez obzira na rezultat. Razlog su boje: plavo-grimizne pruge prepoznaju se odmah, na stadionu i na ulici.",
       "Ponuda je danas široka, od novog domaćeg dresa s Yamalom do retro modela iz Messijeve i Ronaldinhove ere. Ovaj vodič ima jedan cilj: pomoći ti da odabereš model koji ćeš stvarno nositi, u pravoj veličini."
@@ -636,7 +621,7 @@ export const blogPosts: BlogPost[] = [
       {
         h2: "Barcelona komplet za djecu",
         paragraphs: [
-          "Za mlađe navijače najzahvalniji je [Barcelona Yamal komplet](/dres/barcelona-yamal-komplet/): dres, hlačice, lopta i kapa u jednom paketu, za 40 €. Dijete dobije sve za igru odmah iz kutije."
+          "Za mlađe navijače najzahvalniji je komplet: [Barcelona Yamal domaći](/dres/barcelona-yamal-domaci/) s hlačicama, uz loptu i kapu Barcelone, za 40 € (složi ga na [Složi svoj mix](/slozi-mix/)). Dijete dobije sve za igru odmah iz kutije."
         ]
       },
       {
@@ -680,12 +665,7 @@ export const blogPosts: BlogPost[] = [
       "Vodič kroz Real Madrid dresove: zašto je bijeli domaći dres klasik, Mbappé i Bellingham, retro dresovi iz finala Lige prvaka, veličine i održavanje bijelog dresa.",
     publishedAt: "2026-08-17",
     updatedAt: "2026-11-16",
-    relatedSlugs: [
-      "real-madrid-mbappe-nr10-bijeli-2026-27",
-      "real-ramos-2018-cl",
-      "real-arda-guler",
-      "real-mbappe-komplet"
-    ],
+    relatedSlugs: ["real-mbappe-bijeli-2026", "real-ramos-2018-cl", "real-arda-guler"],
     paragraphs: [
       "Real Madrid je klub s najviše naslova prvaka Europe, a njegov bijeli dres jedan je od najprepoznatljivijih u nogometu. Kad biraš Real dres, zapravo biraš između tri stvari: aktualnog modela s imenom današnje zvijezde, retro dresa koji podsjeća na neko veliko finale ili kompleta za dijete.",
       "U ovom vodiču prolazimo kroz sve tri opcije, a onda kroz veličine i održavanje, jer bijeli dres traži malo više pažnje od ostalih."
@@ -704,7 +684,7 @@ export const blogPosts: BlogPost[] = [
           {
             h3: "Mbappé",
             paragraphs: [
-              "Kylian Mbappé došao je u Real 2024. i odmah postao jedno od najtraženijih imena na dresu. Ako želiš najnoviji bijeli model, pogledaj [Real Madrid Mbappé 2026/27](/dres/real-madrid-mbappe-nr10-bijeli-2026-27/). Sve njegove dresove, uključujući one francuske reprezentacije, imaš na stranici [Mbappé dresovi](/dresovi/igrac/mbappe/)."
+              "Kylian Mbappé došao je u Real 2024. i odmah postao jedno od najtraženijih imena na dresu. Ako želiš najnoviji bijeli model, pogledaj [Real Madrid Mbappé 2026/27](/dres/real-mbappe-bijeli-2026/). Sve njegove dresove, uključujući one francuske reprezentacije, imaš na stranici [Mbappé dresovi](/dresovi/igrac/mbappe/)."
             ]
           },
           {
@@ -738,7 +718,7 @@ export const blogPosts: BlogPost[] = [
       {
         h2: "Real Madrid komplet za djecu",
         paragraphs: [
-          "Za mlađe navijače tu je [Real Madrid Mbappé komplet](/dres/real-mbappe-komplet/): dres, hlačice, lopta i kapa u jednom paketu, za 40 €. Dobar je izbor za rođendan ili blagdane jer dijete dobije sve za igru odmah iz kutije."
+          "Za mlađe navijače tu je komplet: [Real Madrid Mbappé 2026](/dres/real-mbappe-bijeli-2026/) s hlačicama, uz loptu i kapu Real Madrida, za 40 € (složi ga na [Složi svoj mix](/slozi-mix/)). Dobar je izbor za rođendan ili blagdane jer dijete dobije sve za igru odmah iz kutije."
         ]
       },
       {
@@ -782,12 +762,7 @@ export const blogPosts: BlogPost[] = [
       "Sve o kockastom dresu Hrvatske: odakle dolaze kocke, generacije od 1998. do danas, koje izdanje odabrati, veličine za djecu i odrasle (do XXL) i kako održavati dres.",
     publishedAt: "2026-08-20",
     updatedAt: "2026-11-16",
-    relatedSlugs: [
-      "hrvatska-modric-2026",
-      "hrvatska-gvardiol-2026",
-      "hrvatska-livakovic",
-      "hrvatska-modric-komplet"
-    ],
+    relatedSlugs: ["hrvatska-modric-2026", "hrvatska-gvardiol-2026", "hrvatska-livakovic"],
     paragraphs: [
       "Malo koji dres na svijetu prepoznaješ tako brzo kao hrvatski. Crveno-bijele kocke vide se s druge strane stadiona i odmah znaš o kome je riječ. Zato je dres reprezentacije kod nas tražen cijele godine, ne samo kad Vatreni igraju.",
       "U ovom vodiču pišemo odakle dolaze kocke, koja izdanja postoje, kako odabrati veličinu za sebe ili dijete i kako dres održavati da dugo izgleda kao nov."
@@ -825,7 +800,7 @@ export const blogPosts: BlogPost[] = [
           {
             h3: "Komplet za djecu",
             paragraphs: [
-              "[Hrvatska Modrić komplet](/dres/hrvatska-modric-komplet/) uključuje dres, hlačice, loptu i kapu, za 40 €. To je poklon koji dijete odmah obuče i s kojim izađe na igralište."
+              "Komplet [Hrvatska Modrić 2026](/dres/hrvatska-modric-2026/) s hlačicama, loptom i kapom Hrvatske stoji 40 € — složiš ga na stranici [Složi svoj mix](/slozi-mix/). To je poklon koji dijete odmah obuče i s kojim izađe na igralište."
             ]
           }
         ]

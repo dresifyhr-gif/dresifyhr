@@ -21,15 +21,17 @@ import { getSettings } from "@/lib/settings";
 import { getFollowerCount } from "@/lib/ig-stats";
 import { TestimonialsSection } from "@/components/site/testimonials-section";
 import { buildMetadata } from "@/lib/seo";
+import { getJerseyClubCollections } from "@/lib/data/seo-collections";
 import { repairText } from "@/lib/utils";
 import { getServerTranslations } from "@/lib/get-server-translations";
 import { noviHome } from "@/components/novi/home";
 
 
 export const metadata = buildMetadata({
-  title: "Dresify — Nogometni dresovi za djecu i odrasle | Od 20€",
+  // Igor 30.11.: naslov počinje upitom "dresovi" (pad pozicije nakon novog dizajna); brend na kraju.
+  title: "Dresovi od 20 € — nogometni dresovi za djecu i odrasle | Dresify",
   description:
-    "Nogometni dresovi za djecu i odrasle — Barcelona, Real Madrid, Hrvatska i retro klasici. Vrhunska izrada, dresovi od 20€, dostava pouzećem po cijeloj Hrvatskoj.",
+    "Nogometni dresovi za djecu i odrasle: Hrvatska, Barcelona, Real Madrid, Messi, Ronaldo, Yamal i retro klasici. 150+ modela od 20 €, dječji s hlačicama, plaćanje pouzećem, dostava 2–5 dana.",
   path: "/",
   keywords: [
     "dresovi",
@@ -79,16 +81,21 @@ export default async function HomePage() {
     const followers = await getFollowerCount();
     // SEO: svi dresovi po klubu (tekstualni linkovi) — vidi NoviAllJerseys.
     const all = (await getCatalogProducts(jerseys)).filter((j) => j.liga !== "Komplet" && !j.hidden && !/mystery/i.test(j.slug));
-    const byKlub = new Map<string, { slug: string; name: string }[]>();
+    // Naslov grupe = stranica kluba (/dresovi/klub/…) — klubovi dobivaju unutarnje linkove s naslovnice.
+    const clubCols = await getJerseyClubCollections();
+    const colOf = new Map<string, { label: string; path: string }>();
+    for (const c of clubCols) for (const pr of c.products) if (!colOf.has(pr.slug)) colOf.set(pr.slug, { label: c.label, path: c.path });
+    const byKlub = new Map<string, { href?: string; items: { slug: string; name: string }[] }>();
     for (const j of all) {
-      const klub = repairText(j.klub);
-      const arr = byKlub.get(klub) ?? [];
-      arr.push({ slug: j.slug, name: `${repairText(j.igrac)} dres` });
-      byKlub.set(klub, arr);
+      const col = colOf.get(j.slug);
+      const klub = col?.label ?? repairText(j.klub);
+      const g = byKlub.get(klub) ?? { href: col?.path, items: [] };
+      g.items.push({ slug: j.slug, name: `${repairText(j.igrac)} dres` });
+      byKlub.set(klub, g);
     }
     const groups = [...byKlub.entries()]
       .sort((a, b) => a[0].localeCompare(b[0], "hr"))
-      .map(([klub, items]) => ({ klub, items: items.sort((x, y) => x.name.localeCompare(y.name, "hr")) }));
+      .map(([klub, g]) => ({ klub, href: g.href, items: g.items.sort((x, y) => x.name.localeCompare(y.name, "hr")) }));
     return (
       <noviHome.Home
         below={
