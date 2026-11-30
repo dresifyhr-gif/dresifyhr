@@ -199,7 +199,7 @@ export function MixCard({ p }: { p: ZiveProduct }) {
 export function KompletCard({ p }: { p: ZiveProduct }) {
   const t = useEText();
   return (
-    <ShotCard href="/kompleti/" s={SHOTS.komplet} kind="komplet" label={`${t.kits} · ${p.label}, ${p.price}`}>
+    <ShotCard href="/slozi-mix/" s={SHOTS.komplet} kind="komplet" label={`${t.kits} · ${p.label}, ${p.price}`}>
       <Caption over={t.kitOver} title={t.kits} meta={<><span>{p.label}</span><b>{t.priceFrom} {p.price}</b></>} />
     </ShotCard>
   );

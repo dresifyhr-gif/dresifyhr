@@ -116,3 +116,31 @@ export function NoviCategoryLinks({ links, locale }: { links: { href: string; hr
   );
 }
 
+
+/** SEO (Igor 30.11.): svi dresovi kao tekstualni linkovi po klubu — nova naslovnica u HTML-u
+ *  ima samo 24 kartice ("Prikaži više"), pa Google nije vidio ponudu. Diskretno, na dnu. */
+export function NoviAllJerseys({ groups, locale }: { groups: { klub: string; items: { slug: string; name: string }[] }[]; locale: Locale }) {
+  const en = locale === "en";
+  if (!groups.length) return null;
+  return (
+    <nav aria-label={en ? "All football jerseys" : "Svi nogometni dresovi"} className="mx-auto max-w-[1680px] border-t border-[#ffffff12] px-4 py-10 sm:px-8 lg:px-10">
+      <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/40">{en ? "All football jerseys" : "Svi nogometni dresovi"}</h2>
+      <div className="mt-5 columns-1 gap-8 sm:columns-2 lg:columns-4">
+        {groups.map((g) => (
+          <div key={g.klub} className="mb-5 break-inside-avoid">
+            <p className="text-[13px] font-semibold text-white/70">{g.klub}</p>
+            <ul className="mt-1.5 space-y-1">
+              {g.items.map((it) => (
+                <li key={it.slug}>
+                  <Link href={`/dres/${it.slug}/`} className="text-[13px] leading-snug text-white/45 transition-colors hover:text-[#e8ff3c]">
+                    {it.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </nav>
+  );
+}

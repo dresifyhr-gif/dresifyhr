@@ -32,14 +32,14 @@ import { XWordmark, XmasBar } from "./e-xmas";
 // Kompleti, Kontakt, Favoriti, Košarica i Račun još vode na stranice živog dizajna.
 // Prave rute: Trenirke i Streetwear vode na svoje stranice (SEO), ne na kartice naslovnice.
 const LINKS_HR = [
-  { label: "Kompleti", href: "/kompleti/" },
+  { label: "Kompleti", href: "/slozi-mix/" },
   { label: "Trenirke", href: "/trenirke/" },
   { label: "Streetwear", href: "/streetwear/" },
   { label: "Igre", href: "/igre/" },
   { label: "Kontakt", href: "/kontakt/" },
 ];
 const LINKS_EN = [
-  { label: "Kits", href: "/kompleti/" },
+  { label: "Kits", href: "/slozi-mix/" },
   { label: "Tracksuits", href: "/trenirke/" },
   { label: "Streetwear", href: "/streetwear/" },
   { label: "Games", href: "/igre/" },
@@ -54,7 +54,7 @@ function activeHref(pathname: string | null): string | null {
   const under = (base: string) => p === base || p.startsWith(`${base}/`);
   if (under("/dresovi") || under("/dres")) return CATALOG_PAGE;
   if (GAME_ROUTES.some(under)) return "/igre/";
-  for (const href of ["/kompleti/", "/trenirke/", "/streetwear/", "/kontakt/"]) if (under(href.slice(0, -1))) return href;
+  for (const href of ["/slozi-mix/", "/trenirke/", "/streetwear/", "/kontakt/"]) if (under(href.slice(0, -1))) return href;
   return null;
 }
 

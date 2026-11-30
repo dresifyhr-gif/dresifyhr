@@ -18,7 +18,7 @@ type Coll = { href: string; label: string; count: number };
 const SUGGESTIONS = ["Modrić", "Hrvatska", "Real Madrid", "Barcelona", "Messi", "Ronaldo"];
 const CATEGORIES = [
   { href: "/dresovi/", hr: "Dresovi", en: "Jerseys" },
-  { href: "/kompleti/", hr: "Kompleti", en: "Kits" },
+  { href: "/slozi-mix/", hr: "Kompleti", en: "Kits" },
   { href: "/trenirke/", hr: "Trenirke", en: "Tracksuits" },
   { href: "/streetwear/", hr: "Streetwear", en: "Streetwear" }
 ];

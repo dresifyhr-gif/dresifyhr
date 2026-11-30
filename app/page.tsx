@@ -21,6 +21,7 @@ import { getSettings } from "@/lib/settings";
 import { getFollowerCount } from "@/lib/ig-stats";
 import { TestimonialsSection } from "@/components/site/testimonials-section";
 import { buildMetadata } from "@/lib/seo";
+import { repairText } from "@/lib/utils";
 import { getServerTranslations } from "@/lib/get-server-translations";
 import { noviHome } from "@/components/novi/home";
 
@@ -62,7 +63,7 @@ const CATEGORY_LINKS = [
   { href: "/dresovi/klub/hrvatska/", hr: "Dres Hrvatska", en: "Croatia jersey" },
   { href: "/dresovi/kategorija/reprezentativni-dresovi/", hr: "Reprezentacije", en: "National teams" },
   { href: "/dresovi/kategorija/retro-dresovi/", hr: "Retro", en: "Retro" },
-  { href: "/kompleti/", hr: "Kompleti", en: "Kits" }
+  { href: "/slozi-mix/", hr: "Složi svoj mix", en: "Build your mix" }
 ];
 
 export default async function HomePage() {
@@ -76,6 +77,18 @@ export default async function HomePage() {
   // Božić, interni linkovi po kategorijama, FAQ (FAQPage JSON-LD) i SEO tekst. Metadata isti.
   if (noviHome) {
     const followers = await getFollowerCount();
+    // SEO: svi dresovi po klubu (tekstualni linkovi) — vidi NoviAllJerseys.
+    const all = (await getCatalogProducts(jerseys)).filter((j) => j.liga !== "Komplet" && !j.hidden && !/mystery/i.test(j.slug));
+    const byKlub = new Map<string, { slug: string; name: string }[]>();
+    for (const j of all) {
+      const klub = repairText(j.klub);
+      const arr = byKlub.get(klub) ?? [];
+      arr.push({ slug: j.slug, name: `${repairText(j.igrac)} dres` });
+      byKlub.set(klub, arr);
+    }
+    const groups = [...byKlub.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "hr"))
+      .map(([klub, items]) => ({ klub, items: items.sort((x, y) => x.name.localeCompare(y.name, "hr")) }));
     return (
       <noviHome.Home
         below={
@@ -83,6 +96,7 @@ export default async function HomePage() {
             <Ps5HomeBanner followers={followers} />
             {/* Igor 19.11.: "Pokloni po budžetu" maknuti s nove naslovnice */}
             <noviHome.CategoryLinks links={CATEGORY_LINKS} locale={locale} />
+            <noviHome.AllJerseys groups={groups} locale={locale} />
             {show("faq") && <FaqSection />}
             <HomeSeoText />
           </>

@@ -16,7 +16,7 @@ import type { Locale } from "@/lib/i18n";
 type L = { hr: string; en: string; href: string };
 const SHOP: L[] = [
   { hr: "Dresovi", en: "Jerseys", href: "/dresovi/" },
-  { hr: "Kompleti", en: "Kits", href: "/kompleti/" },
+  { hr: "Kompleti", en: "Kits", href: "/slozi-mix/" },
   { hr: "Trenirke", en: "Tracksuits", href: "/trenirke/" },
   { hr: "Streetwear", en: "Streetwear", href: "/streetwear/" },
   // Igor 19.11.: bez poveznice "Složi svoj mix" — svaka stranica dresa već nudi loptu i kapu (ruta /slozi-mix ostaje).

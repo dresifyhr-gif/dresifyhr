@@ -31,7 +31,7 @@ export function Navbar() {
   // tako se izbornik ne lomi u dva reda i djeluje prozračnije.
   const NAV_ITEMS = [
     { href: "/dresovi", label: t.nav.jerseys },
-    { href: "/kompleti", label: t.nav.sets },
+    { href: "/slozi-mix", label: t.nav.sets },
     { href: "/trenirke", label: "Trenirke" },
     { href: "/streetwear", label: "Streetwear" },
     { href: "/kontakt", label: t.nav.contact },
