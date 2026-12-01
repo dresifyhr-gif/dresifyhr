@@ -6,6 +6,7 @@ import { formatCroatianPhone, phoneKey } from "@/lib/utils";
 import { waLink } from "@/components/admin/ui";
 import { adminPost } from "@/lib/admin-fetch";
 import { osobnoFixedBy } from "@/lib/osobno";
+import { ProductPicker, refreshOrderCatalog } from "@/components/admin/product-picker";
 
 const eur = (n: number) =>
   `${(n ?? 0).toLocaleString("hr-HR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
@@ -93,23 +94,28 @@ type Order = {
   items: { id: string; slug: string | null; image: string | null; scene?: ItemSceneData; klub: string; igrac: string; label: string; size: string; quantity: number; unitPrice: number }[];
 };
 
-type EditItem = { id: string; klub: string; igrac: string; size: string; unitPrice: string };
+// unlinked: admin je kliknuo "Promijeni" na povezanoj stavci (svjesno maknuo vezu na zalihu).
+// touched: stavci je mijenjan dres/veličina (samo tada se traži veličina).
+type EditItem = { id: string; slug: string; klub: string; igrac: string; size: string; unitPrice: string; unlinked?: boolean; touched?: boolean; priceEdited?: boolean };
 
 function ItemsEditor({ orderId, items, onSaved }: { orderId: string; items: Order["items"]; onSaved: () => void }) {
-  const [rows, setRows] = useState<EditItem[]>(items.map((it) => ({ id: it.id, klub: it.klub, igrac: it.igrac, size: it.size, unitPrice: String(it.unitPrice) })));
+  const [rows, setRows] = useState<EditItem[]>(items.map((it) => ({ id: it.id, slug: it.slug ?? "", klub: it.klub, igrac: it.igrac, size: it.size, unitPrice: String(it.unitPrice) })));
   const [saving, setSaving] = useState(false);
 
   // Novi redovi imaju privremeni id ("new:…") koji se NE šalje serveru — server ih tada stvara.
   function addRow() {
-    setRows((rs) => [...rs, { id: `new:${Date.now()}:${rs.length}`, klub: "", igrac: "", size: "", unitPrice: "20" }]);
+    setRows((rs) => [...rs, { id: `new:${Date.now()}:${rs.length}`, slug: "", klub: "", igrac: "", size: "", unitPrice: "20" }]);
   }
 
   async function save() {
     if (saving) return;
+    if (rows.some((r) => r.slug && !r.size && (r.touched || r.id.startsWith("new:")))) { window.alert("Odaberi veličinu za svaki odabrani dres."); return; }
     setSaving(true);
     const res = await adminPost(`/api/admin/orders/${orderId}/items/`, {
       items: rows.map((r) => ({
         ...(r.id.startsWith("new:") ? {} : { id: r.id }),
+        slug: r.slug || null,
+        ...(r.unlinked && !r.slug ? { unlink: true } : {}),
         klub: r.klub,
         igrac: r.igrac,
         size: r.size,
@@ -118,17 +124,28 @@ function ItemsEditor({ orderId, items, onSaved }: { orderId: string; items: Orde
     });
     setSaving(false);
     if (!res) return; // ne javljaj uspjeh ako izmjena artikala nije prošla
+    refreshOrderCatalog();
     onSaved();
   }
 
   return (
     <div className="a-sub mt-2 space-y-2 p-2.5">
       {rows.map((r, i) => (
-        <div key={r.id} className="flex flex-wrap items-center gap-1.5">
-          <input value={r.klub} onChange={(e) => setRows((rs) => rs.map((x, k) => (k === i ? { ...x, klub: e.target.value } : x)))} placeholder="Klub" className="a-input w-28 px-2 py-1 text-[12px]" />
-          <input value={r.igrac} onChange={(e) => setRows((rs) => rs.map((x, k) => (k === i ? { ...x, igrac: e.target.value } : x)))} placeholder="Igrač / model" className="a-input min-w-[120px] flex-1 px-2 py-1 text-[12px]" />
-          <input value={r.size} onChange={(e) => setRows((rs) => rs.map((x, k) => (k === i ? { ...x, size: e.target.value } : x)))} placeholder="Vel." className="a-input w-14 px-2 py-1 text-[12px]" />
-          <input value={r.unitPrice} onChange={(e) => setRows((rs) => rs.map((x, k) => (k === i ? { ...x, unitPrice: e.target.value } : x)))} inputMode="decimal" className="a-input w-14 px-2 py-1 text-[12px]" />
+        <div key={r.id} className="flex flex-wrap items-start gap-1.5">
+          <ProductPicker
+            value={r}
+            setPrice={r.id.startsWith("new:")}
+            onChange={({ unitPrice, ...patch }) => setRows((rs) => rs.map((x, k) => (k === i ? {
+              ...x,
+              ...patch,
+              ...(unitPrice !== undefined && !x.priceEdited ? { unitPrice } : {}),
+              unlinked: x.unlinked || (!!x.slug && patch.slug === ""),
+              touched: x.touched || "size" in patch || (!!patch.slug && patch.slug !== x.slug)
+            } : x)))}
+            inputClass="a-input px-2 py-1 text-[12px]"
+          />
+          {!r.slug ? <input value={r.size} onChange={(e) => setRows((rs) => rs.map((x, k) => (k === i ? { ...x, size: e.target.value } : x)))} placeholder="Vel." className="a-input w-14 px-2 py-1 text-[12px]" /> : null}
+          <input value={r.unitPrice} onChange={(e) => setRows((rs) => rs.map((x, k) => (k === i ? { ...x, unitPrice: e.target.value, priceEdited: true } : x)))} inputMode="decimal" className="a-input w-14 px-2 py-1 text-[12px]" />
           <button type="button" onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))} className="a-btn-sm a-btn-danger px-3 py-2 text-[12px] min-h-[40px]">✕</button>
         </div>
       ))}
@@ -177,7 +194,9 @@ function ContactEditor({ orderId, initial, onSaved }: { orderId: string; initial
   );
 }
 
-type NewItem = { klub: string; igrac: string; size: string; unitPrice: string };
+type NewItem = { key: number; slug: string; klub: string; igrac: string; size: string; unitPrice: string; priceEdited?: boolean };
+let rowSeq = 0; // stabilan ključ reda — brisanje reda ne smije "preseliti" stanje polja u susjedni red
+const emptyItem = (): NewItem => ({ key: ++rowSeq, slug: "", klub: "", igrac: "", size: "", unitPrice: "20" });
 
 function NewOrderForm({ onCreated }: { onCreated: () => void }) {
   const [name, setName] = useState("");
@@ -185,7 +204,7 @@ function NewOrderForm({ onCreated }: { onCreated: () => void }) {
   const [address, setAddress] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
-  const [rows, setRows] = useState<NewItem[]>([{ klub: "", igrac: "", size: "", unitPrice: "20" }]);
+  const [rows, setRows] = useState<NewItem[]>([emptyItem()]);
   const [shipping, setShipping] = useState("7");
   const [shippedBy, setShippedBy] = useState<"" | "igor" | "ivica">("");
   const [status, setStatus] = useState<"new" | "shipped">("new");
@@ -201,15 +220,17 @@ function NewOrderForm({ onCreated }: { onCreated: () => void }) {
     if (saving) return;
     if (!name.trim()) { setErr("Upiši ime kupca"); return; }
     if (!rows.some((r) => r.klub.trim() || r.igrac.trim() || Number(r.unitPrice) > 0)) { setErr("Dodaj barem jedan artikl"); return; }
+    if (rows.some((r) => r.slug && !r.size)) { setErr("Odaberi veličinu za svaki odabrani dres"); return; }
     setErr(""); setSaving(true);
     const res = await fetch("/api/admin/orders/create/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ customerName: name, phone, address, email, note, shipping, status, shippedBy: shippedBy || null, items: rows.map((r) => ({ klub: r.klub, igrac: r.igrac, size: r.size, unitPrice: r.unitPrice })) })
+      body: JSON.stringify({ customerName: name, phone, address, email, note, shipping, status, shippedBy: shippedBy || null, items: rows.map((r) => ({ slug: r.slug || undefined, klub: r.klub, igrac: r.igrac, size: r.size, unitPrice: r.unitPrice })) })
     }).catch(() => null);
     setSaving(false);
     if (res && res.ok) {
-      setName(""); setPhone(""); setAddress(""); setEmail(""); setNote(""); setRows([{ klub: "", igrac: "", size: "", unitPrice: "20" }]); setShipping("7"); setShippedBy(""); setStatus("new");
+      setName(""); setPhone(""); setAddress(""); setEmail(""); setNote(""); setRows([emptyItem()]); setShipping("7"); setShippedBy(""); setStatus("new");
+      refreshOrderCatalog(); // zaliha se promijenila — sljedeći unos vidi nove brojeve
       onCreated();
     } else {
       const d = res ? await res.json().catch(() => ({})) : {};
@@ -232,15 +253,19 @@ function NewOrderForm({ onCreated }: { onCreated: () => void }) {
       <div className="mt-3 space-y-1.5">
         <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--a-text-3)]">Artikli</div>
         {rows.map((r, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-1.5">
-            <input value={r.klub} onChange={(e) => setRow(i, { klub: e.target.value })} placeholder="Klub" className={`w-28 ${inp}`} />
-            <input value={r.igrac} onChange={(e) => setRow(i, { igrac: e.target.value })} placeholder="Igrač / model" className={`min-w-[120px] flex-1 ${inp}`} />
-            <input value={r.size} onChange={(e) => setRow(i, { size: e.target.value })} placeholder="Vel." className={`w-16 ${inp}`} />
-            <input value={r.unitPrice} onChange={(e) => setRow(i, { unitPrice: e.target.value.replace(/[^0-9.,]/g, "") })} inputMode="decimal" placeholder="€" className={`w-16 ${inp}`} />
+          <div key={r.key} className="flex flex-wrap items-start gap-1.5">
+            <ProductPicker
+              value={r}
+              // Ručno upisana cijena (popust) se ne prepisuje cijenom iz kataloga.
+              onChange={({ unitPrice, ...patch }) => setRow(i, r.priceEdited || unitPrice === undefined ? patch : { ...patch, unitPrice })}
+              inputClass={inp}
+            />
+            {!r.slug ? <input value={r.size} onChange={(e) => setRow(i, { size: e.target.value })} placeholder="Vel." className={`w-16 ${inp}`} /> : null}
+            <input value={r.unitPrice} onChange={(e) => setRow(i, { unitPrice: e.target.value.replace(/[^0-9.,]/g, ""), priceEdited: true })} inputMode="decimal" placeholder="€" className={`w-16 ${inp}`} />
             <button type="button" onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))} disabled={rows.length === 1} className="a-btn-sm a-btn-danger px-3 py-2 text-[12px] min-h-[40px]">✕</button>
           </div>
         ))}
-        <button type="button" onClick={() => setRows((rs) => [...rs, { klub: "", igrac: "", size: "", unitPrice: "20" }])} className="a-btn-sm px-3 py-2 text-[12px] min-h-[40px]">+ Dodaj artikl</button>
+        <button type="button" onClick={() => setRows((rs) => [...rs, emptyItem()])} className="a-btn-sm px-3 py-2 text-[12px] min-h-[40px]">+ Dodaj artikl</button>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">

@@ -227,13 +227,16 @@ export async function POST(request: Request) {
       fbc: fbc || (typeof body.fbc === "string" ? body.fbc : undefined)
     });
 
+    // Zaliha PRIJE upisa u bazu: po stavci se zapiše je li stvarno skinuta, pa otkaz/
+    // izmjena u adminu vraćaju samo skinuto. decrementSizeStock nikad ne baca (best-effort).
+    const stockTaken = await decrementSizeStock(payload!.items).catch(() => undefined);
+
     // Log to Google Sheet + mirror to DB (both best-effort — never block/fail the order)
     const [, dbResult] = await Promise.allSettled([
       logOrderToSheet(payload!),
-      saveOrderToDb(payload!),
+      saveOrderToDb(payload!, stockTaken),
       autoEnterGiveaway(payload!.igHandle, payload!.name, payload!.userId ?? null, payload!.email, payload!.phone),
       capiPurchase,
-      decrementSizeStock(payload!.items),
       sendNewOrderPush(payload!) // PWA push adminu — best-effort, nikad ne blokira narudžbu
     ]);
     // Javi kešu trgovine da postoji nova narudžba (skočni prozor "upravo je

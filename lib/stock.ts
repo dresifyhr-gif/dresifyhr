@@ -19,14 +19,32 @@ function parseStock(raw: string | null): Record<string, number> {
 
 type OrderedItem = { slug?: string | null; size?: string | null; quantity?: number | null };
 
+// Od kada su veličine masovno upisane (Excel uvoz 28.11.2026). Stavka bez zapisa
+// stockState (web narudžbe i ručne prije ovog sustava) prije tog datuma vjerojatno NIJE skinula
+// zalihu (veličina tada nije imala broj) → pri otkazu/izmjeni se NE vraća, inače bi
+// se "izmislio" komad koji nikad nije otišao. Konzervativno: radije broj manje nego
+// prodati dres kojeg nema.
+export const STOCK_TRACKING_SINCE = new Date("2026-11-28T00:00:00+01:00");
+
+// Je li stavka (vjerojatno) skinula zalihu.
+export type StockState = "taken" | "none" | "returned";
+export function stockWasTaken(it: { stockState?: string | null }, orderCreatedAt: Date): boolean {
+  if (it.stockState) return it.stockState === "taken";
+  return orderCreatedAt >= STOCK_TRACKING_SINCE;
+}
+// Rezultat skidanja (decrementSizeStock) → stanje za upis.
+export const takenState = (done: boolean | undefined): StockState => (done ? "taken" : "none");
+
 // Zajednička logika: sign -1 = skini (narudžba), sign +1 = vrati (otkaz/povrat).
 // Dira SAMO veličine koje već imaju upisan broj — ista pravila kao kod skidanja,
 // pa se nikad ne "izmisli" zaliha za veličinu koja se ne prati.
-async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 | -1): Promise<void> {
-  if (!process.env.DATABASE_URL || !items?.length) return;
+// Vraća po stavci je li zaliha stvarno promijenjena (za zapis stockState).
+async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 | -1): Promise<boolean[]> {
+  const done: boolean[] = (items ?? []).map(() => false);
+  if (!process.env.DATABASE_URL || !items?.length) return done;
 
   let changed = false;
-  for (const it of items) {
+  for (const [idx, it] of items.entries()) {
     const slug = (it.slug || "").trim();
     const size = (it.size || "").trim();
     const qty = Math.max(1, it.quantity || 1);
@@ -37,10 +55,11 @@ async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 
       const custom = await prisma.customProduct.findUnique({ where: { slug }, select: { sizeStock: true } });
       if (custom) {
         const s = parseStock(custom.sizeStock);
-        if (typeof s[size] === "number") {
+        if (typeof s[size] === "number" && (sign > 0 || s[size] > 0)) {
           s[size] = Math.max(0, s[size] + sign * qty);
           await prisma.customProduct.update({ where: { slug }, data: { sizeStock: JSON.stringify(s) } });
           changed = true;
+          done[idx] = true; // skidanje s 0 se NE broji (ništa nije otišlo) → otkaz ga ne vraća
         }
         continue;
       }
@@ -49,10 +68,11 @@ async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 
       const ov = await prisma.productOverride.findUnique({ where: { slug }, select: { sizeStock: true } });
       if (ov?.sizeStock) {
         const s = parseStock(ov.sizeStock);
-        if (typeof s[size] === "number") {
+        if (typeof s[size] === "number" && (sign > 0 || s[size] > 0)) {
           s[size] = Math.max(0, s[size] + sign * qty);
           await prisma.productOverride.update({ where: { slug }, data: { sizeStock: JSON.stringify(s) } });
           changed = true;
+          done[idx] = true;
         }
       }
     } catch (e) {
@@ -62,28 +82,68 @@ async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 
   // Trgovina drži zalihe u kešu do 1 h — bez ovoga bi rasprodana veličina još
   // izgledala dostupnom (i provjera na blagajni bi je propustila).
   if (changed) bustCache("products");
+  return done;
 }
 
-export async function decrementSizeStock(items: OrderedItem[] | undefined | null): Promise<void> {
+export async function decrementSizeStock(items: OrderedItem[] | undefined | null): Promise<boolean[]> {
   return adjustSizeStock(items, -1);
 }
 
 // Vraćanje zalihe kad je narudžba otkazana / vraćena (paket se vratio).
-export async function incrementSizeStock(items: OrderedItem[] | undefined | null): Promise<void> {
+export async function incrementSizeStock(items: OrderedItem[] | undefined | null): Promise<boolean[]> {
   return adjustSizeStock(items, 1);
 }
 
-// Za admin rute: učita stavke narudžbe iz baze i vrati (+1) ili ponovno skine (-1)
-// zalihu. Zvati SAMO nakon stvarnog prijelaza statusa (updateMany count === 1), da
-// dvoklik ne promijeni zalihu dvaput. Best-effort — nikad ne baca, ne ruši akciju.
-// Ručne admin narudžbe nemaju slug → automatski se preskaču (nisu ni skidale zalihu).
+// Admin stavke (imaju id): skini zalihu i zapiši po stavci je li stvarno skinuta.
+export async function takeStockForItems(items: { id: string; slug: string | null; size: string | null; quantity: number }[]): Promise<void> {
+  const list = items.filter((it) => it.slug);
+  if (!list.length) return;
+  const done = await decrementSizeStock(list);
+  await markStockTaken(list.map((it) => it.id), done);
+}
+
+// Admin stavke: vrati zalihu SAMO za one koje su je (vjerojatno) skinule. Vraćene se
+// označe "returned" (poništenje otkaza ih ponovno skida); ostale ostaju kakve jesu pa ih
+// poništenje NE skida (nikad nisu ni otišle sa zalihe).
+export async function returnStockForItems(
+  items: { id: string; slug: string | null; size: string | null; quantity: number; stockState: string | null }[],
+  orderCreatedAt: Date,
+  opts: { mark?: boolean } = {}
+): Promise<void> {
+  const list = items.filter((it) => it.slug && stockWasTaken(it, orderCreatedAt));
+  if (!list.length) return;
+  const done = await incrementSizeStock(list);
+  if (opts.mark === false) return; // obrisane stavke — nema što označiti
+  const ids = list.filter((_, i) => done[i]).map((it) => it.id);
+  if (ids.length) await prisma.orderItem.updateMany({ where: { id: { in: ids } }, data: { stockState: "returned" } }).catch((e) => console.error("[stock] mark failed", e));
+}
+
+async function markStockTaken(ids: string[], done: boolean[]) {
+  const yes = ids.filter((_, i) => done[i]);
+  const no = ids.filter((_, i) => !done[i]);
+  try {
+    if (yes.length) await prisma.orderItem.updateMany({ where: { id: { in: yes } }, data: { stockState: "taken" } });
+    if (no.length) await prisma.orderItem.updateMany({ where: { id: { in: no } }, data: { stockState: "none" } });
+  } catch (e) {
+    console.error("[stock] mark failed", e);
+  }
+}
+
+// Za admin rute: otkaz/povrat (+1) vrati zalihu stavkama koje su je skinule; poništenje
+// otkaza (-1) ponovno skine i zapiše što je stvarno skinuto. Zvati SAMO nakon stvarnog
+// prijelaza statusa (updateMany count === 1), da dvoklik ne promijeni zalihu dvaput.
+// Best-effort — nikad ne baca, ne ruši akciju. Stavke bez sluga (slobodan tekst) se preskaču.
 export async function adjustOrderStock(orderId: string, sign: 1 | -1): Promise<void> {
   try {
-    const items = await prisma.orderItem.findMany({
-      where: { orderId },
-      select: { slug: true, size: true, quantity: true }
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { createdAt: true, items: { select: { id: true, slug: true, size: true, quantity: true, stockState: true } } }
     });
-    await adjustSizeStock(items, sign);
+    if (!order) return;
+    const items = order.items.map((it) => ({ ...it, quantity: it.quantity || 1 }));
+    if (sign > 0) await returnStockForItems(items, order.createdAt);
+    // Poništenje otkaza/povrata: ponovno skini SAMO ono što je otkaz stvarno vratio.
+    else await takeStockForItems(items.filter((it) => it.stockState === "returned"));
   } catch (e) {
     console.error("[stock] adjustOrderStock failed", orderId, sign, e);
   }

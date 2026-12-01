@@ -115,6 +115,10 @@ model OrderItem {
   segment   String? // adult | kid
   quantity  Int     @default(1)
   unitPrice Float   @default(0)
+  // Stanje zalihe stavke: "taken" = stvarno skinut komad, "none" = ništa nije skinuto
+  // (veličina bez broja ili 0), "returned" = otkaz/povrat ga je vratio (poništenje ga opet
+  // skida). null = stara stavka bez zapisa (vidi lib/stock.ts STOCK_TRACKING_SINCE).
+  stockState String?
 
   @@index([orderId])
   @@index([slug])

@@ -4,12 +4,15 @@ import { isActiveAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { getOrderReference } from "@/lib/orders";
 import { bustCache } from "@/lib/cache-tags";
+import { takeStockForItems } from "@/lib/stock";
+import { validProductSlugs, itemSegment } from "@/lib/order-items";
 
 export const runtime = "nodejs";
 
 // Ručni unos narudžbe (npr. narudžba s Instagrama). Kreira narudžbu + artikle,
 // upiše kupca. Ulazi u sve zbrojeve (promet, prikupljeno) kao i web narudžbe.
-type ItemIn = { klub?: string; igrac?: string; size?: string; unitPrice?: number | string };
+// slug = odabrani proizvod iz prijedloga → narudžba skida zalihu (otkaz/povrat je vraća).
+type ItemIn = { slug?: string; klub?: string; igrac?: string; size?: string; unitPrice?: number | string };
 
 export async function POST(request: Request) {
   if (!(await isActiveAdmin())) return NextResponse.json({ ok: false }, { status: 401 });
@@ -24,8 +27,10 @@ export async function POST(request: Request) {
   const note = typeof body?.note === "string" ? body.note.trim() : "";
 
   const itemsIn: ItemIn[] = Array.isArray(body?.items) ? body.items : [];
+  const slugs = await validProductSlugs(itemsIn.map((it) => it.slug));
   const items = itemsIn
     .map((it) => ({
+      slug: typeof it.slug === "string" && slugs.has(it.slug.trim()) ? it.slug.trim() : "",
       klub: (it.klub || "").toString().trim(),
       igrac: (it.igrac || "").toString().trim(),
       size: (it.size || "").toString().trim(),
@@ -73,9 +78,14 @@ export async function POST(request: Request) {
         shippedAt: status === "shipped" ? createdAt : null,
         courier: status === "shipped" ? "gls" : null, // ručne narudžbe idu GLS-om kao i ostale
         customerId,
-        items: { create: items.map((it) => ({ klub: it.klub || null, igrac: it.igrac || null, size: it.size || null, quantity: 1, unitPrice: it.unitPrice })) }
-      }
+        items: { create: items.map((it) => ({ slug: it.slug || null, klub: it.klub || null, igrac: it.igrac || null, size: it.size || null, segment: itemSegment(it.slug, it.size), quantity: 1, unitPrice: it.unitPrice })) }
+      },
+      include: { items: { select: { id: true, slug: true, size: true, quantity: true } } }
     });
+
+    // Skini zalihu za odabrane proizvode (samo veličine s upisanim brojem) i zapiši po
+    // stavci je li stvarno skinuta — otkaz/povrat/izmjena tada vraćaju samo skinuto.
+    await takeStockForItems(order.items);
 
     bustCache("orders"); // skočni prozor, prodani dresovi i broj kupaca vide promjenu odmah
     return NextResponse.json({ ok: true, id: order.id, reference });

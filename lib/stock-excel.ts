@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { jerseys, getJerseySizeOptions, trenirkaSizes, type Jersey } from "@/lib/data/jerseys";
 import { customToJersey, getProductsFresh, type CustomRow } from "@/lib/data/product-overrides";
 import { HANGER_IMAGES } from "@/lib/data/ormar-hanger";
+import { JERSEY_PRICE_EUR } from "@/lib/site";
 
 // Kanonski redoslijed stupaca (dječje → odrasle → trenirke); posebne veličine idu iza.
 export const SIZE_ORDER = ["104", "116", "128", "140", "152", "164", "176", "XS", "S", "M", "L", "XL", "XXL", "110/116", "128/134", "158/164", "170/176"];
@@ -23,6 +24,8 @@ export type StockRow = {
   outOfStock: string | null;
   soldOut: string[]; // ručno označene rasprodane veličine (kvačice u adminu)
   image: string | null; // put do slike (vješalica sprijeda, inače prva slika)
+  liga: string;
+  price: number; // cijena u dućanu (za ručni unos narudžbe)
 };
 
 function sizeInfo(p: Jersey) {
@@ -63,7 +66,9 @@ export async function loadStockRows(): Promise<StockRow[]> {
     stock: p.sizeStock && Object.keys(p.sizeStock).length ? p.sizeStock : null,
     outOfStock: p.outOfStock ?? null,
     soldOut: p.soldOutSizes ?? [],
-    image: imageOf(p)
+    image: imageOf(p),
+    liga: p.liga ?? "",
+    price: p.price ?? JERSEY_PRICE_EUR
   }));
 }
 

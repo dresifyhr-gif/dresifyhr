@@ -15,7 +15,8 @@ export async function adjustCustomerTotals(phone: string | null | undefined, del
 
 // Best-effort: mirror each order into Postgres for the admin dashboard + AI.
 // Never throws, never blocks the order flow. No-ops if the DB isn't configured.
-export async function saveOrderToDb(payload: OrderPayload) {
+// stockTaken[i] = je li i-ta stavka stvarno skinula zalihu (decrementSizeStock) → stockState; bez toga null.
+export async function saveOrderToDb(payload: OrderPayload, stockTaken?: boolean[]) {
   if (!process.env.DATABASE_URL) {
     return { ok: false, skipped: true as const };
   }
@@ -79,7 +80,8 @@ export async function saveOrderToDb(payload: OrderPayload) {
         status: "new",
         customerId,
         items: {
-          create: (payload.items ?? []).map((it) => ({
+          create: (payload.items ?? []).map((it, i) => ({
+            stockState: stockTaken ? (stockTaken[i] ? "taken" : "none") : null,
             slug: it.slug || null,
             klub: it.klub || null,
             igrac: it.igrac || null,

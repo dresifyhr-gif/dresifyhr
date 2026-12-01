@@ -5,6 +5,7 @@ import { adjustCustomerTotals } from "@/lib/order-db";
 import { bustCache } from "@/lib/cache-tags";
 import { getOrderReference } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
+import { stockWasTaken } from "@/lib/stock";
 import { setOrderStatusInSheet, updateOrderFieldsInSheet } from "@/lib/sheets";
 import { phoneKey, repairText } from "@/lib/utils";
 
@@ -67,6 +68,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const total = subtotal + shipping - discount;
       const note = [keep.note, drop.note, `🔗 Spojeno s ${ref(drop)}`].filter(Boolean).join("\n");
 
+      // Stavke bez zapisa stanja tumače se po datumu SVOJE narudžbe — prije prelaska u
+      // stariju narudžbu zapiši njihovo značenje, da otkaz kasnije vrati točno skinuto.
+      const legacyTaken = stockWasTaken({ stockState: null }, drop.createdAt) ? "taken" : "none";
+      await tx.orderItem.updateMany({ where: { orderId: drop.id, stockState: null, slug: { not: null } }, data: { stockState: legacyTaken } });
       await tx.orderItem.updateMany({ where: { orderId: drop.id }, data: { orderId: keep.id } });
       await tx.order.update({
         where: { id: keep.id },
