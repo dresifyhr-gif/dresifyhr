@@ -103,6 +103,26 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
     "hlace": "/ormar/hanger/barcelona-komplet-2--hlace.webp",
     "jakna": "/ormar/hanger/barcelona-komplet-2--jakna.webp"
   },
+  "barcelona-komplet-bijelo-bordo": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/barcelona-komplet-bijelo-bordo--hlace.webp",
+    "jakna": "/ormar/hanger/barcelona-komplet-bijelo-bordo--jakna.webp"
+  },
+  "barcelona-komplet-crno-bordo": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/barcelona-komplet-crno-bordo--hlace.webp",
+    "jakna": "/ormar/hanger/barcelona-komplet-crno-bordo--jakna.webp"
+  },
+  "barcelona-komplet-sivo-crni": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/barcelona-komplet-sivo-crni--hlace.webp",
+    "jakna": "/ormar/hanger/barcelona-komplet-sivo-crni--jakna.webp"
+  },
+  "barcelona-komplet-tamnoplavi-barca": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/barcelona-komplet-tamnoplavi-barca--hlace.webp",
+    "jakna": "/ormar/hanger/barcelona-komplet-tamnoplavi-barca--jakna.webp"
+  },
   "barcelona-messi-cl-berlin": {
     "kind": "dres",
     "back": "/ormar/hanger/barcelona-messi-cl-berlin.webp",
@@ -206,6 +226,12 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
     "back": "/ormar/hanger/barcelona-yamal-nr10-limeta-zeleni.webp",
     "front": "/ormar/hanger-front/barcelona-yamal-nr10-limeta-zeleni.webp",
     "shorts": "/ormar/hlacice/barcelona-yamal-nr10-limeta-zeleni.webp"
+  },
+  "barcelona-yamal-nr10-ljubicasti-kobe": {
+    "kind": "dres",
+    "back": "/ormar/hanger/barcelona-yamal-nr10-ljubicasti-kobe.webp",
+    "front": "/ormar/hanger-front/barcelona-yamal-nr10-ljubicasti-kobe.webp",
+    "shorts": "/ormar/hlacice/barcelona-yamal-nr10-ljubicasti-kobe.webp"
   },
   "barcelona-yamal-nr10-losos-rozi": {
     "kind": "dres",
@@ -727,6 +753,12 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
     "front": "/ormar/hanger-front/manchester-city-haaland-nr9-domaci-plavi.webp",
     "shorts": "/ormar/hlacice/manchester-city-haaland-nr9-domaci-plavi.webp"
   },
+  "manchester-city-haaland-nr9-grafiti-plavi": {
+    "kind": "dres",
+    "back": "/ormar/hanger/manchester-city-haaland-nr9-grafiti-plavi.webp",
+    "front": "/ormar/hanger-front/manchester-city-haaland-nr9-grafiti-plavi.webp",
+    "shorts": "/ormar/hlacice/manchester-city-haaland-nr9-grafiti-plavi.webp"
+  },
   "manchester-city-haaland-nr9-plavi-tamne-manzete": {
     "kind": "dres",
     "back": "/ormar/hanger/manchester-city-haaland-nr9-plavi-tamne-manzete.webp",
@@ -910,6 +942,12 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
     "front": "/ormar/hanger-front/portugal-ronaldo-nr7-crveni-domaci.webp",
     "shorts": "/ormar/hlacice/portugal-ronaldo-nr7-crveni-domaci.webp"
   },
+  "portugal-ronaldo-nr7-tamnocrveni-valovi": {
+    "kind": "dres",
+    "back": "/ormar/hanger/portugal-ronaldo-nr7-tamnocrveni-valovi.webp",
+    "front": "/ormar/hanger-front/portugal-ronaldo-nr7-tamnocrveni-valovi.webp",
+    "shorts": "/ormar/hlacice/portugal-ronaldo-nr7-tamnocrveni-valovi.webp"
+  },
   "psg-doue-2526": {
     "kind": "dres",
     "back": "/ormar/hanger/psg-doue-2526.webp",
@@ -933,6 +971,11 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
     "back": "/ormar/hanger/psg-hakimi.webp",
     "front": "/ormar/hanger-front/psg-hakimi.webp",
     "shorts": "/ormar/hlacice/psg-hakimi.webp"
+  },
+  "psg-komplet-jordan-tamnoplavi": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/psg-komplet-jordan-tamnoplavi--hlace.webp",
+    "jakna": "/ormar/hanger/psg-komplet-jordan-tamnoplavi--jakna.webp"
   },
   "psg-kvaratskhelia-nr7-tamnoplavi-jordan": {
     "kind": "dres",
@@ -1032,6 +1075,21 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
     "front": "/ormar/hanger-front/real-madrid-courtois-nr1-plavi-golmanski-komplet.webp",
     "shorts": "/ormar/hlacice/real-madrid-courtois-nr1-plavi-golmanski-komplet.webp"
   },
+  "real-madrid-komplet-crno-ljubicasti": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/real-madrid-komplet-crno-ljubicasti--hlace.webp",
+    "jakna": "/ormar/hanger/real-madrid-komplet-crno-ljubicasti--jakna.webp"
+  },
+  "real-madrid-komplet-sivi": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/real-madrid-komplet-sivi--hlace.webp",
+    "jakna": "/ormar/hanger/real-madrid-komplet-sivi--jakna.webp"
+  },
+  "real-madrid-komplet-tirkizni": {
+    "kind": "trenirka",
+    "hlace": "/ormar/hanger/real-madrid-komplet-tirkizni--hlace.webp",
+    "jakna": "/ormar/hanger/real-madrid-komplet-tirkizni--jakna.webp"
+  },
   "real-madrid-mbappe-nr10-bijeli-2026-27": {
     "kind": "dres",
     "back": "/ormar/hanger/real-madrid-mbappe-nr10-bijeli-2026-27.webp",
@@ -1060,6 +1118,12 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
     "back": "/ormar/hanger/real-madrid-mbappe-nr10-roza-plavi-specijalno-izdanje.webp",
     "front": "/ormar/hanger-front/real-madrid-mbappe-nr10-roza-plavi-specijalno-izdanje.webp",
     "shorts": "/ormar/hlacice/real-madrid-mbappe-nr10-roza-plavi-specijalno-izdanje.webp"
+  },
+  "real-madrid-mbappe-nr10-tamnozeleni": {
+    "kind": "dres",
+    "back": "/ormar/hanger/real-madrid-mbappe-nr10-tamnozeleni.webp",
+    "front": "/ormar/hanger-front/real-madrid-mbappe-nr10-tamnozeleni.webp",
+    "shorts": "/ormar/hlacice/real-madrid-mbappe-nr10-tamnozeleni.webp"
   },
   "real-madrid-ronaldo-nr7-crni-zmaj-edition": {
     "kind": "dres",
