@@ -24,7 +24,8 @@ type OrderedItem = { slug?: string | null; size?: string | null; quantity?: numb
 // zalihu (veličina tada nije imala broj) → pri otkazu/izmjeni se NE vraća, inače bi
 // se "izmislio" komad koji nikad nije otišao. Konzervativno: radije broj manje nego
 // prodati dres kojeg nema.
-export const STOCK_TRACKING_SINCE = new Date("2026-11-28T00:00:00+01:00");
+// Točno od kada je Excel uvoz (30.11.) oduzeo narudžbe: 28.11. 16:00 UTC.
+export const STOCK_TRACKING_SINCE = new Date("2026-11-28T16:00:00Z");
 
 // Je li stavka (vjerojatno) skinula zalihu.
 export type StockState = "taken" | "none" | "returned";
