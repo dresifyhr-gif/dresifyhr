@@ -132,7 +132,7 @@ function shortName(full: string) {
 export function buildReturnedText(list: { name: string; total: number }[]) {
   const shown = list.slice(0, 3).map((r) => `${shortName(r.name)} (${(r.total || 0).toFixed(2).replace(".", ",").replace(",00", "")} €)`);
   const more = list.length > 3 ? ` +${list.length - 3}` : "";
-  return `${shown.join(", ")}${more} — potvrdi u adminu`;
+  return `${shown.join(", ")}${more} — vraća se; kad stigne natrag, sam se označi "Vraćeno"`;
 }
 
 // Novi povrati iz GLS crona → JEDAN push svima. Best-effort (pozivatelj hvata grešku).
@@ -143,6 +143,21 @@ export async function sendReturnedPush(list: { name: string; total: number }[]) 
     body: buildReturnedText(list),
     url: "/admin/narudzbe/",
     tag: "returned",
+    kind: "returned"
+  });
+}
+
+// Povrati koji su STIGLI natrag (GLS) i sami su označeni "Vraćeno" + zaliha natrag.
+export function buildAutoReturnedText(list: { name: string; items: string }[]) {
+  return list.map((r) => `${shortName(r.name)}${r.items ? ` (${r.items})` : ""}`).join("; ");
+}
+export async function sendAutoReturnedPush(list: { name: string; items: string }[]) {
+  if (list.length === 0) return { configured, sent: 0, failed: 0, pruned: 0 };
+  return sendPushToAll({
+    title: list.length === 1 ? "↩ Vraćeno na stanje" : `↩ Vraćeno na stanje (${list.length})`,
+    body: buildAutoReturnedText(list),
+    url: "/admin/narudzbe/",
+    tag: "auto-returned",
     kind: "returned"
   });
 }
