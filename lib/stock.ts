@@ -110,13 +110,14 @@ export async function returnStockForItems(
   items: { id: string; slug: string | null; size: string | null; quantity: number; stockState: string | null }[],
   orderCreatedAt: Date,
   opts: { mark?: boolean } = {}
-): Promise<void> {
+): Promise<string[]> {
   const list = items.filter((it) => it.slug && stockWasTaken(it, orderCreatedAt));
-  if (!list.length) return;
+  if (!list.length) return [];
   const done = await incrementSizeStock(list);
-  if (opts.mark === false) return; // obrisane stavke — nema što označiti
   const ids = list.filter((_, i) => done[i]).map((it) => it.id);
+  if (opts.mark === false) return ids; // obrisane stavke — nema što označiti
   if (ids.length) await prisma.orderItem.updateMany({ where: { id: { in: ids } }, data: { stockState: "returned" } }).catch((e) => console.error("[stock] mark failed", e));
+  return ids;
 }
 
 async function markStockTaken(ids: string[], done: boolean[]) {
@@ -134,18 +135,20 @@ async function markStockTaken(ids: string[], done: boolean[]) {
 // otkaza (-1) ponovno skine i zapiše što je stvarno skinuto. Zvati SAMO nakon stvarnog
 // prijelaza statusa (updateMany count === 1), da dvoklik ne promijeni zalihu dvaput.
 // Best-effort — nikad ne baca, ne ruši akciju. Stavke bez sluga (slobodan tekst) se preskaču.
-export async function adjustOrderStock(orderId: string, sign: 1 | -1): Promise<void> {
+// Vraća id-eve stavki kojima je zaliha STVARNO vraćena (samo za +1; inače prazno).
+export async function adjustOrderStock(orderId: string, sign: 1 | -1): Promise<string[]> {
   try {
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       select: { createdAt: true, items: { select: { id: true, slug: true, size: true, quantity: true, stockState: true } } }
     });
-    if (!order) return;
+    if (!order) return [];
     const items = order.items.map((it) => ({ ...it, quantity: it.quantity || 1 }));
-    if (sign > 0) await returnStockForItems(items, order.createdAt);
+    if (sign > 0) return await returnStockForItems(items, order.createdAt);
     // Poništenje otkaza/povrata: ponovno skini SAMO ono što je otkaz stvarno vratio.
-    else await takeStockForItems(items.filter((it) => it.stockState === "returned"));
+    await takeStockForItems(items.filter((it) => it.stockState === "returned"));
   } catch (e) {
     console.error("[stock] adjustOrderStock failed", orderId, sign, e);
   }
+  return [];
 }

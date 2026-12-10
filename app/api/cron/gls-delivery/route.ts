@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 
+import { notifyAutoReturned } from "@/lib/gls-notify";
 import { checkGlsDeliveries } from "@/lib/gls-tracking";
 import { sendAdminTelegramText } from "@/lib/notifications";
-import { buildAutoReturnedText, buildReturnedText, sendAutoReturnedPush, sendReturnedPush } from "@/lib/push";
+import { buildReturnedText, sendReturnedPush } from "@/lib/push";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,32 +23,24 @@ export async function GET(request: Request) {
   // natrag k nama, checkGlsDeliveries ga SAM označi "Vraćeno" (zaliha natrag) — o tome
   // ide zasebna obavijest ispod. Best-effort: greška obavijesti nikad ne ruši cron.
   let returnedNotified = false;
-  if (r.returnedList.length > 0) {
+  // Ako je u istoj provjeri već i stigao natrag, dovoljna je samo ta druga obavijest.
+  const back = new Set(r.autoReturned.map((a) => a.tracking));
+  const onTheWay = r.returnedList.filter((x) => !back.has(x.tracking));
+  if (onTheWay.length > 0) {
     try {
-      await sendReturnedPush(r.returnedList);
+      await sendReturnedPush(onTheWay);
       returnedNotified = true;
     } catch (e) {
       console.error("[cron/gls] push o povratu nije uspio:", e);
     }
     try {
-      await sendAdminTelegramText(`↩ Povrat: ${buildReturnedText(r.returnedList)}`);
+      await sendAdminTelegramText(`↩ Povrat: ${buildReturnedText(onTheWay)}`);
     } catch (e) {
       console.error("[cron/gls] Telegram o povratu nije uspio:", e);
     }
   }
 
-  if (r.autoReturned.length > 0) {
-    try {
-      await sendAutoReturnedPush(r.autoReturned);
-    } catch (e) {
-      console.error("[cron/gls] push o auto povratu nije uspio:", e);
-    }
-    try {
-      await sendAdminTelegramText(`↩ Stiglo natrag, označeno "Vraćeno" i vraćeno na stanje: ${buildAutoReturnedText(r.autoReturned)}`);
-    } catch (e) {
-      console.error("[cron/gls] Telegram o auto povratu nije uspio:", e);
-    }
-  }
+  await notifyAutoReturned(r.autoReturned);
 
   return NextResponse.json({ ok: true, ...r, returnedNotified });
 }

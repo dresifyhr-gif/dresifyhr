@@ -950,7 +950,11 @@ export function OrdersManager() {
     const res = await fetch("/api/admin/gls-check/", { method: "POST" }).then((r) => r.json()).catch(() => null);
     setGlsChecking(false);
     if (res?.ok) {
-      alert(`GLS provjera gotova (${res.checked} pošiljki).\n✅ Dostavljeno: ${res.delivered} · ↩ Vraćeno: ${res.returned ?? 0} · 🚚 Na dostavi: ${res.transit} · 📦 U pripremi: ${res.prep}\nNovih dostavljeno: ${res.newlyDelivered} · Novih vraćeno: ${res.newlyReturned ?? 0}`);
+      const back: { name: string; items: string; notRestocked: string }[] = res.autoReturned ?? [];
+      const backText = back.length
+        ? `\n\n↩ Stiglo natrag, označeno "Vraćeno":\n${back.map((b) => `${b.name}${b.items ? ` (${b.items})` : ""}${b.notRestocked ? ` — zaliha NIJE vraćena za: ${b.notRestocked}` : ""}`).join("\n")}`
+        : "";
+      alert(`GLS provjera gotova (${res.checked} pošiljki).\n✅ Dostavljeno: ${res.delivered} · ↩ Vraćeno: ${res.returned ?? 0} · 🚚 Na dostavi: ${res.transit} · 📦 U pripremi: ${res.prep}\nNovih dostavljeno: ${res.newlyDelivered} · Novih vraćeno: ${res.newlyReturned ?? 0}${backText}`);
       await fetchPage(q, 1, false);
     } else {
       alert("Greška pri provjeri dostave. Pokušaj ponovno.");

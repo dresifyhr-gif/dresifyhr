@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendShippedTrackingEmail, sendPinTelegram } from "@/lib/notifications";
 import { getOrderReference } from "@/lib/orders";
+import { notifyAutoReturned } from "@/lib/gls-notify";
 import { checkGlsDeliveries } from "@/lib/gls-tracking";
 
 export const runtime = "nodejs";
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
   // Provjera GLS dostave — čita tracking stranicu za sve poslane GLS pošiljke i označi dostavljene.
   if (body?.glsCheck === true) {
     const r = await checkGlsDeliveries({ dryRun: body?.dryRun === true });
+    if (body?.dryRun !== true) await notifyAutoReturned(r.autoReturned);
     return NextResponse.json({ ok: true, glsCheck: true, dryRun: body?.dryRun === true, ...r });
   }
 
