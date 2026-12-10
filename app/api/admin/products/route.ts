@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { jerseys, adultSizes, kidSizes, streetwearSizes, getJerseyDescription, getJerseySizeOptions } from "@/lib/data/jerseys";
 import { COST_DRES_EUR, COST_PAKET_EUR, JERSEY_PRICE_EUR } from "@/lib/site";
 import { getSettingsFresh } from "@/lib/settings";
-import { isPaketKitSlug, isPaketSlug } from "@/lib/paket";
-import { customToJersey, type CustomRow } from "@/lib/data/product-overrides";
+import { isPaketKitSlug, isPaketSlug, paketJerseySlug } from "@/lib/paket";
+import { customToJersey, linkPaketRow, type CustomRow } from "@/lib/data/product-overrides";
 import { getJerseyGallery } from "@/lib/data/jersey-media";
 import { HANGER_IMAGES } from "@/lib/data/ormar-hanger";
 import { repairText } from "@/lib/utils";
@@ -98,6 +98,15 @@ export async function GET() {
     m[size] = (m[size] ?? 0) + (r._sum.quantity ?? r._count);
     sizeSalesMap.set(r.slug, m);
   }
+  // Paket s dresom troši dres → njegova prodaja po veličini ulazi i u potrebe za nabavu tog dresa.
+  for (const c of customRows) {
+    const jersey = paketJerseySlug(c.slug);
+    const sales = jersey ? sizeSalesMap.get(c.slug) : undefined;
+    if (!jersey || !sales) continue;
+    const m = { ...(sizeSalesMap.get(jersey) ?? {}) };
+    for (const [size, n] of Object.entries(sales)) m[size] = (m[size] ?? 0) + n;
+    sizeSalesMap.set(jersey, m);
+  }
   const salesFor = (slug: string) => {
     const sizeSales = sizeSalesMap.get(slug) ?? {};
     return { sizeSales, sold60: Object.values(sizeSales).reduce((a, b) => a + b, 0) };
@@ -163,8 +172,10 @@ export async function GET() {
   const costDres = customRows.some((c) => isPaketKitSlug(c.slug)) ? (await getSettingsFresh()).costDres : COST_DRES_EUR;
 
   // Custom proizvodi (dresovi + streetwear iz admina) — iste kontrole kao dresovi.
+  const customBySlug = new Map(customRows.map((c) => [c.slug, c]));
   const customProducts = customRows.map((c) => {
-    const jersey = customToJersey(c);
+    const jersey = linkPaketRow(c, customBySlug, overrides);
+    const stockFrom = paketJerseySlug(c.slug); // zaliha se vodi na ovom dresu (ovdje samo za čitanje)
     const streetwear = (c.category ?? "dres") === "streetwear";
     const s = soldMap.get(c.slug);
     const sold = s?._count ?? 0;
@@ -189,10 +200,11 @@ export async function GET() {
       custom: true,
       price: c.price,
       stock: c.stock ?? null,
-      sizeStock: parseSizeStockObj(c.sizeStock ?? null),
+      sizeStock: stockFrom ? jersey.sizeStock ?? {} : parseSizeStockObj(c.sizeStock ?? null),
+      stockFrom,
       sizeList: sizeListFor(jersey),
       outOfStock: c.outOfStock ?? "",
-      soldOutSizes: c.soldOutSizes ? c.soldOutSizes.split(",").map((s) => s.trim()).filter(Boolean) : [],
+      soldOutSizes: stockFrom ? jersey.soldOutSizes ?? [] : c.soldOutSizes ? c.soldOutSizes.split(",").map((s) => s.trim()).filter(Boolean) : [],
       hidden: c.hidden,
       badge: c.badge ?? "",
       featured: Boolean(c.featured),
@@ -263,9 +275,9 @@ export async function POST(request: Request) {
         ...(ligaIn ? { liga: ligaIn } : {}),
         ...(imagesIn ? { images: JSON.stringify(imagesIn) } : {}),
         stock: stockVal,
-        sizeStock: sizeStockVal,
+        // Paket s dresom: veličine se vode na dresu — ovdje se ne prepisuju (prikazane su samo za čitanje).
+        ...(paketJerseySlug(slug) ? {} : { sizeStock: sizeStockVal, soldOutSizes: sizes.join(",") }),
         outOfStock,
-        soldOutSizes: sizes.join(","),
         ...(sizesIn !== undefined ? { sizes: sizesIn.length ? sizesIn.join(",") : null } : {}),
         hidden,
         badge,

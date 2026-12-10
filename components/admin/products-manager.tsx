@@ -24,6 +24,8 @@ type Product = {
   price: number;
   stock: number | null;
   sizeStock: Record<string, number>;
+  // Paket s dresom: slug dresa na kojem se vodi zaliha po veličini (ovdje samo za čitanje).
+  stockFrom?: string | null;
   sizeList: string[];
   outOfStock: string;
   soldOutSizes: string[];
@@ -97,6 +99,7 @@ function nabavaRows(products: Product[], includeHidden: boolean): NabavaRow[] {
   const rows: NabavaRow[] = [];
   for (const p of products) {
     if (p.hidden && !includeHidden) continue;
+    if (p.stockFrom) continue; // isti komadi već su na popisu kod samog dresa
     const info = stockInfo(p);
     for (const s of info.missing) {
       const sold60 = p.sizeSales?.[s] ?? 0;
@@ -579,6 +582,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
             <button
               key={s}
               type="button"
+              disabled={!!p.stockFrom}
               onClick={() => toggleSize(s)}
               className={`rounded px-1.5 py-0.5 text-[11px] font-medium transition ${on ? "bg-[var(--a-bad)] text-white" : "border border-[var(--a-line)] text-[var(--a-text-2)] hover:bg-[var(--a-surface-2)]"}`}
             >
@@ -586,6 +590,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
             </button>
           );
         })}
+        {p.stockFrom && <span className="w-full text-[11px] text-[var(--a-text-3)]">🔗 Zaliha je zajednička s dresom <b className="text-[var(--a-text-2)]">{p.stockFrom}</b> — mijenjaj je tamo.</span>}
       </div>
       )}
 
@@ -665,23 +670,24 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
                 <span className="text-[11px] font-medium text-[var(--a-text-2)]">{s}</span>
                 <input
                   value={sizeStock[s] ?? ""}
+                  disabled={!!p.stockFrom}
                   onChange={(e) => setSizeStock((cur) => ({ ...cur, [s]: e.target.value.replace(/[^0-9]/g, "") }))}
                   inputMode="numeric"
                   placeholder="–"
                   className="w-12 rounded border border-[var(--a-line)] bg-[var(--a-card)] px-1.5 py-1 text-center text-[13px] outline-none focus:border-[var(--a-text-3)]"
                 />
-                <button
+                {!p.stockFrom && <button
                   type="button"
                   onClick={() => setSizeListEdit((cur) => cur.filter((x) => x !== s))}
                   title={`Obriši veličinu ${s}`}
                   className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--a-bad)] text-[11px] font-bold leading-none text-white hover:brightness-110"
                 >
                   ×
-                </button>
+                </button>}
               </div>
             ))}
             {/* Dodaj novu veličinu */}
-            <div className="flex flex-col items-center gap-0.5">
+            {!p.stockFrom && <div className="flex flex-col items-center gap-0.5">
               <span className="text-[11px] font-medium text-[var(--a-text-3)]">nova</span>
               <div className="flex">
                 <input
@@ -693,10 +699,10 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
                 />
                 <button type="button" onClick={addSize} title="Dodaj veličinu" className="rounded-r border border-l-0 border-[var(--a-line)] bg-[var(--a-good)] px-2 text-[15px] font-bold leading-none text-white hover:brightness-110">+</button>
               </div>
-            </div>
+            </div>}
           </div>
           <p className="mt-2 text-[11px] text-[var(--a-text-3)]">
-            Dodaj/obriši veličine (× briše, „nova&quot; dodaje — npr. 140) i upiši količinu po veličini. <b>0 = rasprodano</b>. Prazno = ne pratiš zalihu te veličine. Ukupno: <b className="text-[var(--a-text-2)]">{sizeStockTotal} kom</b>. Ne zaboravi „Spremi” gore.
+            {p.stockFrom ? <>Prodaja paketa skida isti broj kao prodaja dresa. Upisuje se na dresu. Ukupno: <b className="text-[var(--a-text-2)]">{sizeStockTotal} kom</b>.</> : <>Dodaj/obriši veličine (× briše, „nova&quot; dodaje — npr. 140) i upiši količinu po veličini. <b>0 = rasprodano</b>. Prazno = ne pratiš zalihu te veličine. Ukupno: <b className="text-[var(--a-text-2)]">{sizeStockTotal} kom</b>. Ne zaboravi „Spremi” gore.</>}
           </p>
         </div>
       )}

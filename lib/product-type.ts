@@ -20,7 +20,7 @@ export function productTypeWord(p: ProductKind): string {
 
 // Duži opis za meta description / schema description.
 export function productTypeDescription(p: ProductKind): string {
-  if (p.category === "paket") return isPaketWithKit(p) ? "poklon paket (set igračaka + dječji dres i hlačice)" : "poklon paket (lopta, figura, privjesci i sličice)";
+  if (p.category === "paket") return isPaketWithKit(p) ? "poklon paket (set igračaka + dječji dres i hlačice)" : "poklon paket (lopta, figura, privjesci, karte i iznenađenja)";
   if (p.category === "streetwear") return "streetwear komplet";
   if (p.category === "trenirka") return "trenirka (jakna + hlače)";
   if (p.liga === "Komplet") return "komplet (dres, hlačice, lopta i kapa)";

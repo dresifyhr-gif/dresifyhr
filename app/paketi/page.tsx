@@ -12,7 +12,7 @@ import { buildBreadcrumbSchema, buildItemListSchema, buildMetadata } from "@/lib
 // dječjim dresom i hlačicama. Po uzoru na /trenirke (novi dizajn: tamni katalog).
 export const metadata = buildMetadata({
   title: "Poklon paketi — set igračaka po igraču",
-  description: `Poklon paket za male navijače: lopta, figura, privjesci, sličice i kartice omiljenog igrača. ${PAKET_PRICE_EUR} € ili ${PAKET_KIT_PRICE_EUR} € s dječjim dresom i hlačicama. Plaćanje pouzećem.`,
+  description: `Poklon paket za male navijače: lopta, figura, privjesci, nogometne karte i iznenađenja. ${PAKET_PRICE_EUR} € ili ${PAKET_KIT_PRICE_EUR} € s dječjim dresom i hlačicama. Plaćanje pouzećem.`,
   path: "/paketi",
   keywords: ["poklon paket", "poklon za dijete nogomet", "nogometni poklon", "messi poklon", "ronaldo poklon", "poklon paket s dresom", "nogometne igračke"]
 });
@@ -96,7 +96,7 @@ function PaketiSeo() {
       <h2 className="font-heading text-2xl uppercase leading-none text-white sm:text-3xl">Poklon paket za male navijače</h2>
       <div className="mt-5 space-y-4 text-sm leading-7 text-white/60 sm:text-[15px]">
         <p>
-          Svaki poklon paket posvećen je jednom igraču i sadrži <strong className="text-white">{PAKET_CONTENTS}</strong>. Paket
+          Svaki poklon paket posvećen je jednom igraču. U njemu su <strong className="text-white">{PAKET_CONTENTS}</strong>. Paket
           bez dresa stoji <strong className="text-white">{PAKET_PRICE_EUR} €</strong> i nema odabira veličine.
         </p>
         <p>

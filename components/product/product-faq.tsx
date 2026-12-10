@@ -108,7 +108,7 @@ export function ProductFaq({ product, locale = "hr" }: { product: Jersey; locale
     ? [
         {
           q: `What is in the ${paketPlayer} gift set?`,
-          a: `A ball with the player, a boxed player figure, keyrings, sticker packs, trading card boxes and a surprise ball.${paketKit ? " This version also includes the player's kids' jersey and shorts." : ""}`
+          a: `A ball with the player, a boxed player figure, 2 keyrings, 4 packs of football cards, a surprise football capsule and a surprise bag.${paketKit ? " This version also includes the player's kids' jersey and shorts." : ""}`
         },
         {
           q: paketKit ? "Which jersey sizes are available?" : "Do I need to pick a size?",

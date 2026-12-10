@@ -73,6 +73,7 @@ export async function POST(request: Request) {
     if (!slug) continue;
     const p = products.get(slug);
     if (!p) { unknown.push(slug); continue; }
+    if (p.linked) { unchanged++; continue; } // stari izvoz: paket s dresom sada čita zalihu dresa
     const name = `${repairText(p.klub)} ${repairText(p.igrac)}`;
     const exported = snapshot.get(slug); // undefined = Excel bez snimka → svaki upis se računa
     const entered: Record<string, number> = {};

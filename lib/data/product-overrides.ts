@@ -5,7 +5,9 @@ import { cache } from "react";
 
 import { dbQuery, withLastGood } from "@/lib/db-guard";
 import { prisma } from "@/lib/prisma";
-import { REDIRECTED_PRODUCT_SLUGS, type Jersey } from "@/lib/data/jerseys";
+import { REDIRECTED_PRODUCT_SLUGS, jerseys, type Jersey } from "@/lib/data/jerseys";
+import { PAKET_JERSEY_SLUGS, isPaketKitSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
+import { linkPaketStock } from "@/lib/paket-stock";
 
 // ── Keširani DB dohvati ───────────────────────────────────────────────────────
 // Stranice su dinamičke (i18n cookie), pa bi bez keša svaki posjet i svaki bot
@@ -36,9 +38,13 @@ const fetchOverrideRowsCached = unstable_cache(
 const fetchCustomRowsCached = unstable_cache(
   async () => {
     if (!process.env.DATABASE_URL) return [] as CustomRow[];
-    return (await dbQuery(() => prisma.customProduct.findMany({ where: { hidden: false }, orderBy: { createdAt: "desc" } }))) as unknown as CustomRow[];
+    return (await dbQuery(() => prisma.customProduct.findMany({
+      // Skriveni dres koji je u poklon paketu i dalje treba (paket čita njegovu zalihu); iz popisa ga miče visibleRows.
+      where: { OR: [{ hidden: false }, { slug: { in: PAKET_JERSEY_SLUGS } }] },
+      orderBy: { createdAt: "desc" }
+    }))) as unknown as CustomRow[];
   },
-  ["custom-product-rows-v2"],
+  ["custom-product-rows-v3"],
   { revalidate: PRODUCTS_TTL, tags: ["products"] }
 );
 
@@ -57,8 +63,9 @@ const fetchSoldSlugsCached = unstable_cache(
 const fetchOverrideRows = () => withLastGood("overrides", [] as Awaited<ReturnType<typeof fetchOverrideRowsCached>>, fetchOverrideRowsCached);
 // Custom proizvodi čiji /dres/* URL preusmjerava (duplikati) ne idu u kartice,
 // ItemList, sitemap ni feedove — isti set kao za statični katalog. Bez pisanja u bazu.
-const notRedirected = (rows: CustomRow[]) => rows.filter((r) => !REDIRECTED_PRODUCT_SLUGS.has(r.slug));
-const fetchCustomRows = async () => notRedirected(await withLastGood("custom", [] as CustomRow[], fetchCustomRowsCached));
+const visibleRows = (rows: CustomRow[]) => rows.filter((r) => !r.hidden && !REDIRECTED_PRODUCT_SLUGS.has(r.slug));
+const fetchAllCustomRows = () => withLastGood("custom", [] as CustomRow[], fetchCustomRowsCached);
+const fetchCustomRows = async () => visibleRows(await fetchAllCustomRows());
 const fetchSoldSlugs = () => withLastGood("sold", [] as string[], fetchSoldSlugsCached);
 
 // Podaci za sitemap iz ISTOG keša (bez zasebnih upita koji bude bazu).
@@ -66,14 +73,15 @@ const fetchSoldSlugs = () => withLastGood("sold", [] as string[], fetchSoldSlugs
 // zadrži prethodni dobar sitemap umjesto da spremi verziju bez custom proizvoda.
 // Datumi iz keša stižu kao tekst (unstable_cache ih serijalizira u JSON) → new Date().
 export async function getSitemapProductData(): Promise<{ customSlugs: string[]; lastMod: Map<string, Date> }> {
-  const [ov, cu] = await Promise.all([fetchOverrideRowsCached(), fetchCustomRowsCached()]);
+  const [ov, cuAll] = await Promise.all([fetchOverrideRowsCached(), fetchCustomRowsCached()]);
+  const cu = visibleRows(cuAll);
   const lastMod = new Map<string, Date>();
   for (const r of [...ov, ...cu] as { slug: string; updatedAt?: Date | string | null }[]) {
     if (!r.updatedAt) continue;
     const d = new Date(r.updatedAt);
     if (!Number.isNaN(d.getTime())) lastMod.set(r.slug, d);
   }
-  return { customSlugs: notRedirected(cu).map((r) => r.slug), lastMod };
+  return { customSlugs: cu.map((r) => r.slug), lastMod };
 }
 
 // Admin-managed overrides (price / stock) merged onto the static catalog. Best-effort:
@@ -199,6 +207,28 @@ export function customToJersey(c: CustomRow): Jersey {
   };
 }
 
+// Paket s dresom dobije zalihu dresa koji je u njemu (lib/paket-stock.ts); ostali proizvodi prolaze netaknuti.
+// `rows` mora sadržavati i skrivene dresove iz paketa, `overrides` retke statičnog kataloga.
+export function linkPaketRow(c: CustomRow, rows: Map<string, CustomRow>, overrides: Map<string, unknown>): Jersey {
+  return linkPaketStock(
+    customToJersey(c),
+    (slug) => {
+      const row = rows.get(slug);
+      if (row) return customToJersey(row);
+      const base = jerseys.find((j) => j.slug === slug);
+      return base ? merge(base, overrides.get(slug) as Override | undefined) : undefined;
+    },
+    (slug) => rows.get(slug)
+  );
+}
+
+async function linkedPaketi(list: CustomRow[]): Promise<Jersey[]> {
+  if (!list.some((c) => isPaketKitSlug(c.slug))) return list.map(customToJersey);
+  const [all, overrides] = await Promise.all([fetchAllCustomRows(), getOverrideMap()]);
+  const rows = new Map(all.map((r) => [r.slug, r]));
+  return list.map((c) => linkPaketRow(c, rows, overrides));
+}
+
 // Custom DRESOVI za katalog (bez streetweara, trenirki i poklon paketa — imaju svoje stranice).
 async function getCustomJerseys(): Promise<Jersey[]> {
   const rows = await fetchCustomRows();
@@ -225,9 +255,7 @@ export async function getTrenirkaProducts(): Promise<Jersey[]> {
 // Redoslijed: po igraču, a unutar igrača prvo "bez dresa" pa "s dresom".
 export async function getPaketProducts(): Promise<Jersey[]> {
   const rows = await fetchCustomRows();
-  return rows
-    .filter((c) => (c.category ?? "dres") === "paket")
-    .map(customToJersey)
+  return (await linkedPaketi(rows.filter((c) => (c.category ?? "dres") === "paket")))
     .sort((a, b) => {
       const base = (s: string) => s.replace(/-s-dresom$/, "");
       const ba = base(a.slug), bb = base(b.slug);
@@ -273,7 +301,7 @@ export async function getFeaturedProducts(base: Jersey[], limit = 12): Promise<J
   // getCatalogProducts namjerno izostavlja streetwear/trenirke, pa ovdje uzimamo SVE
   // custom kategorije + katalog, da se svaki "u top" označen proizvod pojavi.
   const [withOv, customRows, sold] = await Promise.all([withOverrides(base), fetchCustomRows(), getSoldSlugs()]);
-  const all = [...customRows.map(customToJersey), ...withOv].map((j) => withRating(j, sold));
+  const all = [...(await linkedPaketi(customRows)), ...withOv].map((j) => withRating(j, sold));
   const picked = all.filter((j) => j.featured);
   if (picked.length) return picked.slice(0, limit);
   const bySlug = new Map(all.map((j) => [j.slug, j]));
@@ -291,16 +319,17 @@ export async function getProductsFresh(items: { slug: string; base: Jersey | und
   const unique = Array.from(new Map(items.map((i) => [i.slug, i])).values());
   if (!unique.length) return out;
   try {
-    const slugs = unique.map((i) => i.slug);
+    // Uz paket s dresom treba i dres iz njega te isti set igračaka (zajednička zaliha).
+    const slugs = Array.from(new Set(unique.flatMap(({ slug }) => isPaketKitSlug(slug) ? [slug, paketBaseSlug(slug), paketJerseySlug(slug)].filter((s): s is string => !!s) : [slug])));
     const [customs, overrides] = await Promise.all([
-      dbQuery(() => prisma.customProduct.findMany({ where: { slug: { in: slugs }, hidden: false } })),
+      dbQuery(() => prisma.customProduct.findMany({ where: { slug: { in: slugs } } })),
       dbQuery(() => prisma.productOverride.findMany({ where: { slug: { in: slugs } } }))
     ]);
-    const cBy = new Map(customs.map((c) => [c.slug, c]));
+    const cBy = new Map((customs as unknown as CustomRow[]).map((c) => [c.slug, c]));
     const oBy = new Map(overrides.map((o) => [o.slug, o]));
     for (const { slug, base } of unique) {
       const c = cBy.get(slug);
-      if (c) out.set(slug, customToJersey(c as unknown as CustomRow));
+      if (c && !c.hidden) out.set(slug, linkPaketRow(c, cBy, oBy));
       else out.set(slug, base ? merge(base, oBy.get(slug) as Override | undefined) : undefined);
     }
   } catch (error) {
@@ -316,7 +345,7 @@ export async function getProductsFresh(items: { slug: string; base: Jersey | und
 export const getProductBySlug = cache(async (slug: string, base: Jersey | undefined): Promise<Jersey | undefined> => {
   const customRows = await fetchCustomRows();
   const c = customRows.find((r) => r.slug === slug);
-  let product: Jersey | undefined = c ? customToJersey(c) : await jerseyWithOverride(base);
+  let product: Jersey | undefined = c ? (await linkedPaketi([c]))[0] : await jerseyWithOverride(base);
   if (!product) return product;
 
   // Proizvod sakriven u adminu (override hidden) — stranica radi zbog starih linkova,

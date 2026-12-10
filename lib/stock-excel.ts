@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { jerseys, getJerseySizeOptions, trenirkaSizes, type Jersey } from "@/lib/data/jerseys";
 import { customToJersey, getProductsFresh, type CustomRow } from "@/lib/data/product-overrides";
+import { paketJerseySlug } from "@/lib/paket";
 import { HANGER_IMAGES } from "@/lib/data/ormar-hanger";
 import { JERSEY_PRICE_EUR } from "@/lib/site";
 
@@ -26,6 +27,7 @@ export type StockRow = {
   soldOut: string[]; // ručno označene rasprodane veličine (kvačice u adminu)
   image: string | null; // put do slike (vješalica sprijeda, inače prva slika)
   liga: string;
+  linked: boolean; // paket s dresom: zaliha se vodi na dresu (u Excelu se ne pojavljuje)
   price: number; // cijena u dućanu (za ručni unos narudžbe)
 };
 
@@ -54,10 +56,13 @@ export async function loadStockRows(): Promise<StockRow[]> {
   const customRows = (await prisma.customProduct.findMany({ where: { hidden: false }, orderBy: { createdAt: "desc" } })) as unknown as CustomRow[];
   const customSlugs = new Set(customRows.map((c) => c.slug));
   const hiddenOv = new Set((await prisma.productOverride.findMany({ where: { hidden: true }, select: { slug: true } })).map((o) => o.slug));
-  const fresh = await getProductsFresh(jerseys.filter((j) => !customSlugs.has(j.slug) && !hiddenOv.has(j.slug)).map((j) => ({ slug: j.slug, base: j })));
+  const fresh = await getProductsFresh([
+    ...jerseys.filter((j) => !customSlugs.has(j.slug) && !hiddenOv.has(j.slug)).map((j) => ({ slug: j.slug, base: j })),
+    ...customRows.filter((c) => paketJerseySlug(c.slug)).map((c) => ({ slug: c.slug, base: undefined })) // zaliha s dresa
+  ]);
   const list: { p: Jersey; custom: boolean }[] = [
-    ...customRows.map((c) => ({ p: customToJersey(c), custom: true })),
-    ...[...fresh.values()].filter((p): p is Jersey => !!p && !p.hidden).map((p) => ({ p, custom: false }))
+    ...customRows.map((c) => ({ p: fresh.get(c.slug) ?? customToJersey(c), custom: true })),
+    ...[...fresh.values()].filter((p): p is Jersey => !!p && !p.hidden && !customSlugs.has(p.slug)).map((p) => ({ p, custom: false }))
   ];
   return list.map(({ p, custom }) => ({
     slug: p.slug,
@@ -72,6 +77,7 @@ export async function loadStockRows(): Promise<StockRow[]> {
     soldOut: p.soldOutSizes ?? [],
     image: imageOf(p),
     liga: p.liga ?? "",
+    linked: !!paketJerseySlug(p.slug),
     price: p.price ?? JERSEY_PRICE_EUR
   }));
 }

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { bustCache } from "@/lib/cache-tags";
-import { isPaketKitSlug, isPaketSlug } from "@/lib/paket";
+import { isPaketKitSlug, isPaketSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
 import { prisma } from "@/lib/prisma";
 
 // Auto-smanjivanje zalihe po veličini nakon narudžbe — SAMO za veličine koje
@@ -37,6 +37,46 @@ export function stockWasTaken(it: { stockState?: string | null }, orderCreatedAt
 // Rezultat skidanja (decrementSizeStock) → stanje za upis.
 export const takenState = (done: boolean | undefined): StockState => (done ? "taken" : "none");
 
+// "changed" = broj je promijenjen; "empty" = već je 0 (nema se što skinuti); "untracked" = broj nije upisan (ili greška).
+type Adjusted = "changed" | "empty" | "untracked";
+
+const nextCount = (n: number, qty: number, sign: 1 | -1): number | null => (sign < 0 && n <= 0 ? null : Math.max(0, n + sign * qty));
+
+// Ukupna zaliha proizvoda bez veličina (null = nepoznato → ne izmišlja zalihu).
+async function adjustTotal(slug: string, qty: number, sign: 1 | -1): Promise<Adjusted> {
+  try {
+    const row = await prisma.customProduct.findUnique({ where: { slug }, select: { stock: true } });
+    if (typeof row?.stock !== "number") return "untracked";
+    const next = nextCount(row.stock, qty, sign);
+    if (next === null) return "empty";
+    await prisma.customProduct.update({ where: { slug }, data: { stock: next } });
+    return "changed";
+  } catch (e) {
+    console.error(`[stock] ${sign < 0 ? "decrement" : "increment"} failed`, slug, "(paket)", e);
+    return "untracked";
+  }
+}
+
+// Zaliha jedne veličine: custom proizvod (npr. streetwear, mystery) ima svoj zapis;
+// statični dres mijenja SAMO ako već postoji override sa sizeStock-om.
+async function adjustSize(slug: string, size: string, qty: number, sign: 1 | -1): Promise<Adjusted> {
+  try {
+    const custom = await prisma.customProduct.findUnique({ where: { slug }, select: { sizeStock: true } });
+    const row = custom ?? (await prisma.productOverride.findUnique({ where: { slug }, select: { sizeStock: true } }));
+    const s = parseStock(row?.sizeStock ?? null);
+    if (typeof s[size] !== "number") return "untracked";
+    const next = nextCount(s[size], qty, sign);
+    if (next === null) return "empty";
+    const data = { sizeStock: JSON.stringify({ ...s, [size]: next }) };
+    if (custom) await prisma.customProduct.update({ where: { slug }, data });
+    else await prisma.productOverride.update({ where: { slug }, data });
+    return "changed";
+  } catch (e) {
+    console.error(`[stock] ${sign < 0 ? "decrement" : "increment"} failed`, slug, size, e);
+    return "untracked";
+  }
+}
+
 // Zajednička logika: sign -1 = skini (narudžba), sign +1 = vrati (otkaz/povrat).
 // Dira SAMO veličine koje već imaju upisan broj — ista pravila kao kod skidanja,
 // pa se nikad ne "izmisli" zaliha za veličinu koja se ne prati.
@@ -50,54 +90,24 @@ async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 
     const slug = (it.slug || "").trim();
     const size = (it.size || "").trim();
     const qty = Math.max(1, it.quantity || 1);
+    if (!slug) continue;
 
-    // Poklon paket bez dresa nema veličine — zaliha je ukupni CustomProduct.stock
-    // (samo ako je upisan broj; null = nepoznato → ne izmišlja zalihu).
-    if (slug && !size && isPaketSlug(slug) && !isPaketKitSlug(slug)) {
-      try {
-        const custom = await prisma.customProduct.findUnique({ where: { slug }, select: { stock: true } });
-        const stock = custom?.stock;
-        if (typeof stock === "number" && (sign > 0 || stock > 0)) {
-          await prisma.customProduct.update({ where: { slug }, data: { stock: Math.max(0, stock + sign * qty) } });
-          changed = true;
-          done[idx] = true;
-        }
-      } catch (e) {
-        console.error(`[stock] ${sign < 0 ? "decrement" : "increment"} failed`, slug, "(paket)", e);
-      }
+    // Poklon paket bez dresa nema veličine — zaliha je ukupni CustomProduct.stock.
+    if (isPaketSlug(slug) && !isPaketKitSlug(slug)) {
+      if (!size) done[idx] = (await adjustTotal(slug, qty, sign)) === "changed";
+      changed ||= done[idx];
       continue;
     }
 
-    if (!slug || !size) continue;
+    if (!size) continue;
 
-    try {
-      // Custom proizvod (npr. streetwear, mystery) — ima svoj zapis.
-      const custom = await prisma.customProduct.findUnique({ where: { slug }, select: { sizeStock: true } });
-      if (custom) {
-        const s = parseStock(custom.sizeStock);
-        if (typeof s[size] === "number" && (sign > 0 || s[size] > 0)) {
-          s[size] = Math.max(0, s[size] + sign * qty);
-          await prisma.customProduct.update({ where: { slug }, data: { sizeStock: JSON.stringify(s) } });
-          changed = true;
-          done[idx] = true; // skidanje s 0 se NE broji (ništa nije otišlo) → otkaz ga ne vraća
-        }
-        continue;
-      }
-
-      // Statični dres — mijenja SAMO ako već postoji override sa sizeStock-om.
-      const ov = await prisma.productOverride.findUnique({ where: { slug }, select: { sizeStock: true } });
-      if (ov?.sizeStock) {
-        const s = parseStock(ov.sizeStock);
-        if (typeof s[size] === "number" && (sign > 0 || s[size] > 0)) {
-          s[size] = Math.max(0, s[size] + sign * qty);
-          await prisma.productOverride.update({ where: { slug }, data: { sizeStock: JSON.stringify(s) } });
-          changed = true;
-          done[idx] = true;
-        }
-      }
-    } catch (e) {
-      console.error(`[stock] ${sign < 0 ? "decrement" : "increment"} failed`, slug, size, e);
-    }
+    // Paket s dresom: skida se dres koji je u njemu (zajednička zaliha)…
+    const sized = await adjustSize(paketJerseySlug(slug) ?? slug, size, qty, sign);
+    // …i isti set igračaka kao paket bez dresa (ako mu je upisana količina).
+    const toys = isPaketKitSlug(slug) ? await adjustTotal(paketBaseSlug(slug), qty, sign) : "untracked";
+    changed ||= sized === "changed" || toys === "changed";
+    // Dres s 0 se NE broji kao skinut (otkaz bi izmislio komad). Ako se dres ne prati, odlučuje set.
+    done[idx] = sized === "changed" || (sized === "untracked" && toys === "changed");
   }
   // Trgovina drži zalihe u kešu do 1 h — bez ovoga bi rasprodana veličina još
   // izgledala dostupnom (i provjera na blagajni bi je propustila).

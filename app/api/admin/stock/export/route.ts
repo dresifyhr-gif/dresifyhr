@@ -14,7 +14,8 @@ export const maxDuration = 120;
 export async function GET(request: Request) {
   if (!(await isActiveAdmin())) return new Response("Unauthorized", { status: 401 });
   const origin = new URL(request.url).origin;
-  const rows = await loadStockRows();
+  // Paket s dresom nema svoju zalihu (dijeli je s dresom) → upisuje se samo na dresu.
+  const rows = (await loadStockRows()).filter((r) => !r.linked);
   const sizeCols = sizeColumns(rows);
 
   // Sličice (JPEG 120 px visine, ~5× manje od PNG-a → Excel ostaje ispod limita uploada).

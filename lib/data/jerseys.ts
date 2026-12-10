@@ -484,7 +484,7 @@ export function getJerseyDescription(product: Jersey, locale: "hr" | "en" = "hr"
     const kit = isPaketWithKit(product);
     if (locale === "en") {
       return [
-        `${player} gift set (${klub}) — a complete football set for young fans: a ball with the player, a boxed player figure, keyrings, sticker packs, trading card boxes and a surprise ball.`,
+        `${player} gift set (${klub}) — a complete football set for young fans: a ball with the player, a boxed player figure, 2 keyrings, 4 packs of football cards, a surprise football capsule and a surprise bag.`,
         kit
           ? `This version also includes the ${player} kids' jersey and shorts, in kids' sizes 104–176 — pick the size on the product page.`
           : `This version comes without a jersey, so there is no size to choose — just add it to the cart.`,
