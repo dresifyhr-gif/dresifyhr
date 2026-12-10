@@ -155,7 +155,8 @@ export async function returnStockForItems(
     return m === "none" ? [] : [{ id: it.id, state: `returned${suffixOf(m)}` as StockState }];
   });
   if (opts.mark !== false) await markStock(marks); // obrisane stavke nema što označiti
-  return marks.map((m) => m.id);
+  // Vraćen samo set igračaka (dres se nije pratio) → ne javljaj "vraćeno na stanje", dres treba ručno.
+  return marks.filter((m) => m.state !== "returned-set").map((m) => m.id);
 }
 
 async function markStock(marks: { id: string; state: StockState }[]) {
