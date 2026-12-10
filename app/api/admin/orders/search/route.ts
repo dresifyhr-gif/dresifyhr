@@ -101,7 +101,9 @@ export async function GET(request: Request) {
   const itemScene = (it: { slug: string | null; igrac: string | null; size: string | null; segment: string | null }) => {
     const h = it.slug ? HANGER_IMAGES[it.slug] : undefined;
     const igrac = it.igrac || "";
+    // Poklon paket bez dresa: košarica mu upiše segment "kid", ali u njemu NEMA dresa ni hlačica.
     const noShorts =
+      (isPaketSlug(it.slug) && !isPaketKitSlug(it.slug)) ||
       (!!it.slug && noShortsSlugs.has(it.slug)) || h?.kind === "trenirka" || /dugi\s*rukav|trenirk/i.test(`${it.slug || ""} ${igrac}`);
     const kid = !noShorts && (it.segment === "kid" || isKidSize(it.size || ""));
     const lopta = addonOf(igrac, "lopta");

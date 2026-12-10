@@ -21,6 +21,7 @@ export type CatalogProduct = {
   stock: Record<string, number> | null;
   soldOut: string[];
   outOfStock: string | null;
+  total: number | null; // zaliha proizvoda bez veličina (poklon paket bez dresa)
 };
 
 // ---------- Katalog: jedan dohvat za sve redove, kratko živi (zaliha se mijenja) ----------
@@ -135,6 +136,7 @@ function haystack(p: CatalogProduct) {
 
 // Ukupno komada na zalihi (null = zaliha nije upisana).
 export function totalStock(p: CatalogProduct): number | null {
+  if (isSizelessPaket(p)) return p.outOfStock === "all" ? 0 : p.total == null ? null : Math.max(0, p.total);
   if (!p.stock) return null;
   return Object.values(p.stock).reduce((s, n) => s + Math.max(0, n || 0), 0);
 }
@@ -319,6 +321,11 @@ export function ProductPicker({ value, onChange, inputClass, setPrice = true }: 
           </div>
         )}
         {product && !value.size && !isSizelessPaket(product) ? <div className="mt-1 text-[11px] font-semibold text-[var(--a-warn,#b45309)]">Odaberi veličinu</div> : null}
+        {product && isSizelessPaket(product) && totalStock(product) !== null ? (
+          <div className={`mt-1 text-[11px] ${totalStock(product) === 0 ? "font-semibold text-[var(--a-bad)]" : "text-[var(--a-text-3)]"}`}>
+            {totalStock(product) === 0 ? "Paket je rasprodan — svejedno se može upisati." : `Na zalihi ${totalStock(product)}`}
+          </div>
+        ) : null}
         {product && value.size ? (
           <div className={`mt-1 text-[11px] ${sizeIsOut ? "font-semibold text-[var(--a-bad)]" : "text-[var(--a-text-3)]"}`}>
             {sizeIsOut

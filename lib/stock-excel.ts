@@ -21,6 +21,7 @@ export type StockRow = {
   adults: string[];
   shown: string[]; // veličine koje dućan trenutno nudi (trenirka: samo upisane)
   stock: Record<string, number> | null; // trenutno upisano po veličini (null = nije upisano)
+  total: number | null; // ukupna zaliha proizvoda bez veličina (poklon paket bez dresa)
   outOfStock: string | null;
   soldOut: string[]; // ručno označene rasprodane veličine (kvačice u adminu)
   image: string | null; // put do slike (vješalica sprijeda, inače prva slika)
@@ -66,6 +67,7 @@ export async function loadStockRows(): Promise<StockRow[]> {
     custom,
     ...sizeInfo(p),
     stock: p.sizeStock && Object.keys(p.sizeStock).length ? p.sizeStock : null,
+    total: p.stock ?? null,
     outOfStock: p.outOfStock ?? null,
     soldOut: p.soldOutSizes ?? [],
     image: imageOf(p),

@@ -204,7 +204,7 @@ export function ENav({ mega, back, solid: solidProp = false }: { mega: EMega; ba
         </Link>
 
         <nav aria-label={tx.mainNav}>
-          <ul className="flex items-center gap-9 text-[13px] font-semibold uppercase tracking-[0.14em]">
+          <ul className="flex items-center gap-6 whitespace-nowrap xl:gap-9 text-[13px] font-semibold uppercase tracking-[0.14em]">
             <li onMouseEnter={enter}>
               <Link
                 href={CATALOG_PAGE}

@@ -25,6 +25,7 @@ export async function GET() {
       sizes: r.sizes,
       kids: r.kids,
       stock: r.stock,
+      total: r.total,
       soldOut: r.soldOut,
       outOfStock: r.outOfStock
     }));
