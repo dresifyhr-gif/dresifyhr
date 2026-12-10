@@ -311,24 +311,46 @@ function localPhone(phone: string | null | undefined): string {
   return d;
 }
 
+// Kopiraj tekst. Fallback preko skrivenog textarea za iPhone PWA gdje clipboard API zna odbiti.
+async function copyText(value: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(value); return true; } catch { /* fallback ispod */ }
+  const ta = document.createElement("textarea");
+  ta.value = value; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, value.length);
+  let done = false;
+  try { done = document.execCommand("copy"); } catch { /* ništa */ }
+  document.body.removeChild(ta);
+  return done;
+}
+
+// Napomena kupca: gumb kopira cijelu, a tekst se može i označiti (globals.css inače
+// zabranjuje označavanje na cijeloj stranici) kad treba samo dio.
+function OrderNote({ note }: { note: string }) {
+  const [ok, setOk] = useState(false);
+  async function copy(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (await copyText(note)) { setOk(true); setTimeout(() => setOk(false), 1500); }
+  }
+  return (
+    <div className="mt-1.5 flex items-start gap-2 rounded-[8px] border border-amber-400/40 bg-amber-400/10 px-2.5 py-1.5 text-[13px] font-medium text-amber-700 dark:text-amber-300">
+      <span aria-hidden="true">📝</span>
+      <span className="min-w-0 flex-1 cursor-text select-text whitespace-pre-line break-words [-webkit-touch-callout:default]">{note}</span>
+      <button type="button" onClick={copy} title="Kopiraj napomenu" aria-label="Kopiraj napomenu"
+        className={`-my-0.5 shrink-0 rounded-[6px] border px-2 py-1 text-[11px] font-semibold transition-colors ${ok ? "border-emerald-300 bg-emerald-100 text-emerald-700" : "border-amber-400/50 hover:bg-amber-400/20"}`}>
+        {ok ? "✓ kopirano" : "Kopiraj"}
+      </button>
+    </div>
+  );
+}
+
 // Broj telefona na narudžbi: dodir ga odmah kopira (domaći oblik 09x…, bez razmaka).
-// Fallback preko skrivenog textarea za iPhone PWA gdje clipboard API zna odbiti.
 function CopyPhone({ phone }: { phone: string }) {
   const [ok, setOk] = useState(false);
   const value = localPhone(phone);
   if (!value) return null;
   async function copy(e: React.MouseEvent) {
     e.stopPropagation();
-    let done = false;
-    try { await navigator.clipboard.writeText(value); done = true; } catch { /* fallback ispod */ }
-    if (!done) {
-      const ta = document.createElement("textarea");
-      ta.value = value; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, value.length);
-      try { done = document.execCommand("copy"); } catch { /* ništa */ }
-      document.body.removeChild(ta);
-    }
-    if (done) { setOk(true); setTimeout(() => setOk(false), 1500); }
+    if (await copyText(value)) { setOk(true); setTimeout(() => setOk(false), 1500); }
   }
   return (
     <button type="button" onClick={copy} title="Kopiraj broj"
@@ -1366,11 +1388,7 @@ export function OrdersManager() {
                         ))}
                       </ul>
                     )}
-                    {o.note ? (
-                      <div className="mt-1.5 rounded-[8px] border border-amber-400/40 bg-amber-400/10 px-2.5 py-1.5 text-[13px] font-medium text-amber-700 dark:text-amber-300">
-                        📝 {o.note}
-                      </div>
-                    ) : null}
+                    {o.note ? <OrderNote note={o.note} /> : null}
                     </div>
                   </div>
                 </div>
