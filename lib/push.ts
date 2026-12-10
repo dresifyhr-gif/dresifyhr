@@ -128,11 +128,11 @@ function shortName(full: string) {
 }
 
 // Tekst obavijesti o novim povratima (GLS/HP kurir javio povrat). Do 3 imena pa "+N".
-// SAMO podsjetnik — status narudžbe se NE mijenja, čovjek klikne "Vraćeno" u adminu.
+// SAMO obavijest — status se mijenja tek kad GLS pokaže da je paket stigao natrag.
 export function buildReturnedText(list: { name: string; total: number }[]) {
   const shown = list.slice(0, 3).map((r) => `${shortName(r.name)} (${(r.total || 0).toFixed(2).replace(".", ",").replace(",00", "")} €)`);
   const more = list.length > 3 ? ` +${list.length - 3}` : "";
-  return `${shown.join(", ")}${more} — potvrdi u adminu`;
+  return `${shown.join(", ")}${more} — vraća se; kad ga GLS vrati nama, sam se označi "Vraćeno"`;
 }
 
 // Novi povrati iz GLS crona → JEDAN push svima. Best-effort (pozivatelj hvata grešku).
@@ -143,6 +143,24 @@ export async function sendReturnedPush(list: { name: string; total: number }[]) 
     body: buildReturnedText(list),
     url: "/admin/narudzbe/",
     tag: "returned",
+    kind: "returned"
+  });
+}
+
+// Povrati koji su STIGLI natrag (GLS) i sami su označeni "Vraćeno". Stavke kojima zaliha
+// nije vraćena (npr. veličina bez praćenog stanja) izričito navedi, da se upišu ručno.
+export function buildAutoReturnedText(list: { name: string; items: string; notRestocked: string }[]) {
+  return list
+    .map((r) => `${shortName(r.name)}${r.items ? ` (${r.items})` : ""}${r.notRestocked ? ` — zaliha NIJE vraćena za: ${r.notRestocked}` : " — vraćeno na stanje"}`)
+    .join("; ");
+}
+export async function sendAutoReturnedPush(list: { name: string; items: string; notRestocked: string }[]) {
+  if (list.length === 0) return { configured, sent: 0, failed: 0, pruned: 0 };
+  return sendPushToAll({
+    title: list.length === 1 ? "↩ Povrat stigao natrag" : `↩ Povrati stigli natrag (${list.length})`,
+    body: buildAutoReturnedText(list),
+    url: "/admin/narudzbe/",
+    tag: "auto-returned",
     kind: "returned"
   });
 }

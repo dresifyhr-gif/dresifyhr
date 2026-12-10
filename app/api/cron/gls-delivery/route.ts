@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { notifyAutoReturned } from "@/lib/gls-notify";
 import { checkGlsDeliveries } from "@/lib/gls-tracking";
 import { sendAdminTelegramText } from "@/lib/notifications";
 import { buildReturnedText, sendReturnedPush } from "@/lib/push";
@@ -18,23 +19,28 @@ export async function GET(request: Request) {
   }
   const r = await checkGlsDeliveries();
 
-  // Novi povrati → JEDNA obavijest (push + Telegram). Samo podsjetnik: status narudžbe
-  // se NE mijenja automatski — čovjek klikne "Vraćeno" u adminu. Best-effort: greška
-  // obavijesti nikad ne ruši cron.
+  // Novi povrati (krenuli natrag) → JEDNA obavijest (push + Telegram). Kad paket stigne
+  // natrag k nama, checkGlsDeliveries ga SAM označi "Vraćeno" (zaliha natrag) — o tome
+  // ide zasebna obavijest ispod. Best-effort: greška obavijesti nikad ne ruši cron.
   let returnedNotified = false;
-  if (r.returnedList.length > 0) {
+  // Ako je u istoj provjeri već i stigao natrag, dovoljna je samo ta druga obavijest.
+  const back = new Set(r.autoReturned.map((a) => a.tracking));
+  const onTheWay = r.returnedList.filter((x) => !back.has(x.tracking));
+  if (onTheWay.length > 0) {
     try {
-      await sendReturnedPush(r.returnedList);
+      await sendReturnedPush(onTheWay);
       returnedNotified = true;
     } catch (e) {
       console.error("[cron/gls] push o povratu nije uspio:", e);
     }
     try {
-      await sendAdminTelegramText(`↩ Povrat: ${buildReturnedText(r.returnedList)}`);
+      await sendAdminTelegramText(`↩ Povrat: ${buildReturnedText(onTheWay)}`);
     } catch (e) {
       console.error("[cron/gls] Telegram o povratu nije uspio:", e);
     }
   }
+
+  await notifyAutoReturned(r.autoReturned);
 
   return NextResponse.json({ ok: true, ...r, returnedNotified });
 }

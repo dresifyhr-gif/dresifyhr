@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getAdminUser, isActiveAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { adjustCustomerTotals } from "@/lib/order-db";
-import { setOrderStatusInSheet } from "@/lib/sheets";
+import { markOrderReturned } from "@/lib/order-return";
 import { adjustOrderStock } from "@/lib/stock";
 
 export const runtime = "nodejs";
@@ -30,22 +30,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // novac u obračunu); inače → "new" (čeka slanje) da se roba ponovno pošalje.
   const restoreStatus = order.deliveredAt ? "done" : order.cashCollected ? "shipped" : "new";
   const netGoods = order.total - (order.shipping ?? 0);
-  // Oba terminalna stanja ("returned"/"cancelled") već su skinuta s totala → idempotentno.
-  const alreadyOffTotals = order.status === "returned" || order.status === "cancelled";
 
   if (returned) {
-    // Atomski uvjetni prijelaz: totale skini SAMO ako je OVAJ poziv stvarno promijenio
-    // red (spriječi dvostruko kod dvoklika / dva admina istovremeno).
-    const res = await prisma.order.updateMany({
-      where: { id, status: { not: "returned" } },
-      data: { status: "returned", returnedAt: new Date() }
-    });
-    if (res.count === 1 && !alreadyOffTotals) {
-      await adjustCustomerTotals(order.phone, -netGoods, -1);
-      // Paket se vratio → dres je opet na skladištu (samo na stvarnom prijelazu;
-      // ako je već bila "cancelled", zaliha je vraćena tada).
-      await adjustOrderStock(id, 1);
-    }
+    // Ista logika kao automatski povrat iz GLS crona (lib/order-return.ts).
+    await markOrderReturned(id);
   } else {
     // Kad se vraća na "čeka slanje", očisti i datum/izvršitelja slanja da bude
     // stvarno svježa narudžba za ponovno slanje (status vodi prikaz i obračun).
@@ -62,10 +50,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // Narudžba je opet aktivna → ponovno skini zalihu (simetrično povratu).
       await adjustOrderStock(id, -1);
     }
-  }
-
-  if (returned) {
-    await setOrderStatusInSheet({ phone: order.phone, name: order.customerName, createdAt: order.createdAt, note: "VRAĆENO — nije pokupljeno" });
   }
 
   return NextResponse.json({ ok: true, returned });

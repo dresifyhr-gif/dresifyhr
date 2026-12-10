@@ -1,5 +1,6 @@
 import "server-only";
 
+import { markOrderReturned } from "@/lib/order-return";
 import { prisma } from "@/lib/prisma";
 
 // Čita status dostave s tracking stranica kurira (nema službeni API) i mapira u:
@@ -72,6 +73,26 @@ export function latestLabel(events: TrackEvent[]): string | null {
   return eventLabel(top);
 }
 
+// Povrat je FIZIČKI stigao natrag k nama: bio je konačni povrat ("23-Vratiti
+// pošiljatelju") i najnoviji događaj je "05-Dostavljeno" (= dostavljeno NAMA). Tek tada
+// se narudžba smije sama označiti kao vraćena (zaliha natrag na stanje). "22-Vratiti
+// u HUB" NIJE povrat (paket se poslije još može dostaviti kupcu) pa se ne broji.
+export function isBackHome(events: TrackEvent[]): boolean {
+  const top = events[0];
+  if (!top || !/^05-/.test(top.status)) return false;
+  return events.slice(1).some((e) => STRONG_RETURN_RE.test(e.status));
+}
+
+// Je li povrat stigao NAKON zadnjeg slanja narudžbe? Kad se povrat poništi i roba pošalje
+// ponovno, na narudžbi zna ostati STARI broj pošiljke, čija povijest zauvijek kaže "stiglo
+// natrag" — bez ovoga bi se narudžba odmah opet označila vraćenom. GLS vremena su lokalna
+// (Zagreb) "YYYY-MM-DD HH:mm:ss", pa i slanje pretvaramo u isti oblik i uspoređujemo tekst.
+export function isAfterShipping(eventDate: string | undefined, shippedAt: Date | null): boolean {
+  if (!shippedAt) return true;
+  if (!eventDate) return false;
+  return eventDate > shippedAt.toLocaleString("sv-SE", { timeZone: "Europe/Zagreb" });
+}
+
 // Cijela povijest pošiljke uživo (gumb na kartici). Samo GLS; HP ima svoj link.
 export async function fetchTrackingEvents(tracking: string): Promise<TrackEvent[] | null> {
   try {
@@ -86,7 +107,7 @@ export async function fetchTrackingEvents(tracking: string): Promise<TrackEvent[
 }
 
 // sink.latest ← zadnji događaj (za karticu), bez globalnog stanja (cron i gumb mogu ići istovremeno).
-async function glsStatus(tracking: string, sink?: { latest?: string }): Promise<DeliveryStatus> {
+async function glsStatus(tracking: string, sink?: { latest?: string; backHomeAt?: string }): Promise<DeliveryStatus> {
   try {
     const res = await fetch(GLS_TT + encodeURIComponent(tracking), { signal: AbortSignal.timeout(12000) });
     if (!res.ok) return null;
@@ -96,7 +117,11 @@ async function glsStatus(tracking: string, sink?: { latest?: string }): Promise<
     // prepisivalo "dostavljeno". Bez ijednog retka statusa (npr. "05-Dostavljeno",
     // "51-Zaprimljeni…") odgovor smatramo NEPOZNATIM i ništa ne diramo.
     if (!/class="?colored_\d/.test(raw)) return null;
-    if (sink) sink.latest = latestLabel(parseGlsEvents(raw)) ?? undefined;
+    if (sink) {
+      const events = parseGlsEvents(raw);
+      sink.latest = latestLabel(events) ?? undefined;
+      sink.backHomeAt = isBackHome(events) ? events[0].date : undefined;
+    }
     const t = raw.replace(/<[^>]*>/g, " ");
     // Konačni povrat pošiljatelju je definitivan — čak i ako je poslije "Dostavljeno"
     // (to je dostavljeno NAMA natrag, ne kupcu).
@@ -141,24 +166,29 @@ export async function checkGlsDeliveries(opts: { dryRun?: boolean } = {}) {
   // ne zanima nas više u praćenju dostave (i puno manje upita kuririma).
   const orders = await prisma.order.findMany({
     where: { status: { in: ["shipped", "done"] }, cashCollected: false },
-    select: { id: true, customerName: true, total: true, tracking: true, courier: true, deliveryStatus: true, deliveryInfo: true }
+    select: {
+      id: true, customerName: true, total: true, tracking: true, courier: true, deliveryStatus: true, deliveryInfo: true, shippedAt: true,
+      items: { select: { id: true, klub: true, igrac: true, size: true } }
+    }
   });
   const cand = orders.filter((o) => (o.tracking || "").trim());
   const counts = { delivered: 0, returned: 0, transit: 0, prep: 0, unknown: 0 };
   const newlyDelivered: { name: string; tracking: string }[] = [];
   const newlyReturned: { name: string; tracking: string; total: number }[] = [];
+  // Povrati koji su fizički stigli natrag → narudžba automatski "Vraćeno" + zaliha natrag.
+  const autoReturned: { id: string; name: string; tracking: string; total: number; items: string; notRestocked: string }[] = [];
   const BATCH = 5;
   for (let i = 0; i < cand.length; i += BATCH) {
     const chunk = cand.slice(i, i + BATCH);
     const results = await Promise.all(
       chunk.map(async (o) => {
         const tr = (o.tracking || "").trim();
-        const sink: { latest?: string } = {};
+        const sink: { latest?: string; backHomeAt?: string } = {};
         const st = o.courier === "hp" ? await hpStatus(tr) : await glsStatus(tr, sink);
-        return { o, st, latest: sink.latest ?? null };
+        return { o, st, latest: sink.latest ?? null, backHome: !!sink.backHomeAt && isAfterShipping(sink.backHomeAt, o.shippedAt) };
       })
     );
-    for (const { o, st, latest } of results) {
+    for (const { o, st, latest, backHome } of results) {
       if (!st) { counts.unknown++; continue; }
       counts[st]++;
       if (st === "delivered" && o.deliveryStatus !== "delivered") newlyDelivered.push({ name: o.customerName, tracking: (o.tracking || "").trim() });
@@ -174,7 +204,7 @@ export async function checkGlsDeliveries(opts: { dryRun?: boolean } = {}) {
         await prisma.order.update({ where: { id: o.id }, data: { deliveryInfo: latest } });
       }
       if (!opts.dryRun && o.deliveryStatus !== st && !backwards) {
-        // Samo OZNAKA dostave — status narudžbe NE diramo (Gazda sam klikne "Vraćeno").
+        // Ovdje samo OZNAKA dostave; status narudžbe mijenja tek auto-povrat ispod (kad stigne natrag).
         // Povrat čisti eventualni lažni deliveredAt da ne ostane u naplati.
         await prisma.order.update({
           where: { id: o.id },
@@ -186,7 +216,32 @@ export async function checkGlsDeliveries(opts: { dryRun?: boolean } = {}) {
           }
         });
       }
+      // Igor 9.12.: povrat koji je stigao natrag k nama → sam "Vraćeno" (isto kao gumb:
+      // totali kupca, zaliha natrag, Sheets). Samo GLS (HP nema pouzdan znak "stiglo nama").
+      if (st === "returned" && backHome) {
+        const label = (it: (typeof o.items)[number]) => [it.igrac || it.klub, it.size].filter(Boolean).join(" ");
+        const entry = {
+          id: o.id,
+          name: o.customerName,
+          tracking: (o.tracking || "").trim(),
+          total: o.total || 0,
+          items: o.items.map(label).join(", "),
+          notRestocked: ""
+        };
+        if (opts.dryRun) autoReturned.push(entry);
+        else {
+          try {
+            const r = await markOrderReturned(o.id, { sheetNote: "VRAĆENO — automatski (GLS: stiglo natrag)", onlyIfTracking: o.tracking });
+            if (r.changed) {
+              entry.notRestocked = o.items.filter((it) => !r.restockedItemIds.includes(it.id)).map(label).join(", ");
+              autoReturned.push(entry);
+            }
+          } catch (e) {
+            console.error("[gls] auto povrat nije uspio", o.id, e);
+          }
+        }
+      }
     }
   }
-  return { checked: cand.length, ...counts, newlyDelivered: newlyDelivered.length, newlyReturned: newlyReturned.length, list: newlyDelivered, returnedList: newlyReturned };
+  return { checked: cand.length, ...counts, newlyDelivered: newlyDelivered.length, newlyReturned: newlyReturned.length, list: newlyDelivered, returnedList: newlyReturned, autoReturned };
 }

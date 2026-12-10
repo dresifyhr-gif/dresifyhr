@@ -177,6 +177,7 @@ export async function setOrderStatusInSheet(order: {
   try {
     const res = await fetch(url, {
       method: "POST",
+      signal: AbortSignal.timeout(8000), // ne smije zaustaviti GLS provjeru
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "setStatus",
