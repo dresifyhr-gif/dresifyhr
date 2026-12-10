@@ -57,7 +57,8 @@ const PAKET_JERSEY: Record<string, string> = {
   "poklon-paket-yamal-barcelona": "barcelona-yamal-nr10-novi-domaci-2026-27",
   "poklon-paket-yamal-barcelona-crni": "barcelona-yamal-nr10-crni-specijalno-izdanje"
 };
-export const PAKET_JERSEY_SLUGS: string[] = Object.values(PAKET_JERSEY);
+// Redci koje paketi s dresom trebaju i kad su skriveni: dres iz paketa i paket bez dresa (set igračaka).
+export const PAKET_LINKED_SLUGS: string[] = [...Object.values(PAKET_JERSEY), ...Object.keys(PAKET_JERSEY)];
 
 // "poklon-paket-x-s-dresom" → "poklon-paket-x" (isti set igračaka, bez dresa).
 export function paketBaseSlug(slug: string): string {

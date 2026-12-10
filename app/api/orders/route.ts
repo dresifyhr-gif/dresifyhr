@@ -245,12 +245,12 @@ export async function POST(request: Request) {
 
     // Zaliha PRIJE upisa u bazu: po stavci se zapiše je li stvarno skinuta, pa otkaz/
     // izmjena u adminu vraćaju samo skinuto. decrementSizeStock nikad ne baca (best-effort).
-    const stockTaken = await decrementSizeStock(payload!.items).catch(() => undefined);
+    const stockStates = await decrementSizeStock(payload!.items).catch(() => undefined);
 
     // Log to Google Sheet + mirror to DB (both best-effort — never block/fail the order)
     const [, dbResult] = await Promise.allSettled([
       logOrderToSheet(payload!),
-      saveOrderToDb(payload!, stockTaken),
+      saveOrderToDb(payload!, stockStates),
       autoEnterGiveaway(payload!.igHandle, payload!.name, payload!.userId ?? null, payload!.email, payload!.phone),
       capiPurchase,
       sendNewOrderPush(payload!) // PWA push adminu — best-effort, nikad ne blokira narudžbu

@@ -6,7 +6,7 @@ import { cache } from "react";
 import { dbQuery, withLastGood } from "@/lib/db-guard";
 import { prisma } from "@/lib/prisma";
 import { REDIRECTED_PRODUCT_SLUGS, jerseys, type Jersey } from "@/lib/data/jerseys";
-import { PAKET_JERSEY_SLUGS, isPaketKitSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
+import { PAKET_LINKED_SLUGS, isPaketKitSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
 import { linkPaketStock } from "@/lib/paket-stock";
 
 // ── Keširani DB dohvati ───────────────────────────────────────────────────────
@@ -39,8 +39,8 @@ const fetchCustomRowsCached = unstable_cache(
   async () => {
     if (!process.env.DATABASE_URL) return [] as CustomRow[];
     return (await dbQuery(() => prisma.customProduct.findMany({
-      // Skriveni dres koji je u poklon paketu i dalje treba (paket čita njegovu zalihu); iz popisa ga miče visibleRows.
-      where: { OR: [{ hidden: false }, { slug: { in: PAKET_JERSEY_SLUGS } }] },
+      // Skriveni dres ili set iz poklon paketa i dalje treba (paket s dresom čita njihovu zalihu); iz popisa ga miče visibleRows.
+      where: { OR: [{ hidden: false }, { slug: { in: PAKET_LINKED_SLUGS } }] },
       orderBy: { createdAt: "desc" }
     }))) as unknown as CustomRow[];
   },

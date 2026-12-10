@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { getOrderReference, type OrderPayload } from "@/lib/orders";
+import type { StockState } from "@/lib/stock";
 
 // Uskladi kupčeve totale kad narudžba promijeni "uspješnost" (povrat/otkaz i njihovo
 // poništavanje). deltaSpent je u NETO robi (bez dostave). Best-effort, po telefonu.
@@ -15,8 +16,8 @@ export async function adjustCustomerTotals(phone: string | null | undefined, del
 
 // Best-effort: mirror each order into Postgres for the admin dashboard + AI.
 // Never throws, never blocks the order flow. No-ops if the DB isn't configured.
-// stockTaken[i] = je li i-ta stavka stvarno skinula zalihu (decrementSizeStock) → stockState; bez toga null.
-export async function saveOrderToDb(payload: OrderPayload, stockTaken?: boolean[]) {
+// stockStates[i] = što je i-ta stavka stvarno skinula sa zalihe (decrementSizeStock) → stockState; bez toga null.
+export async function saveOrderToDb(payload: OrderPayload, stockStates?: StockState[]) {
   if (!process.env.DATABASE_URL) {
     return { ok: false, skipped: true as const };
   }
@@ -81,7 +82,7 @@ export async function saveOrderToDb(payload: OrderPayload, stockTaken?: boolean[
         customerId,
         items: {
           create: (payload.items ?? []).map((it, i) => ({
-            stockState: stockTaken ? (stockTaken[i] ? "taken" : "none") : null,
+            stockState: stockStates ? stockStates[i] ?? "none" : null,
             slug: it.slug || null,
             klub: it.klub || null,
             igrac: it.igrac || null,

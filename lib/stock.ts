@@ -28,14 +28,22 @@ type OrderedItem = { slug?: string | null; size?: string | null; quantity?: numb
 // Točno od kada je Excel uvoz (30.11.) oduzeo narudžbe: 28.11. 16:00 UTC.
 export const STOCK_TRACKING_SINCE = new Date("2026-11-28T16:00:00Z");
 
+// Stanje zalihe stavke (OrderItem.stockState). Paket s dresom ima DVA brojača (veličina dresa i set
+// igračaka) pa se pamti i koji je dio stvarno skinut: sufiks "-dres" ili "-set"; bez sufiksa = sve.
+// Otkaz vraća samo taj dio, a poništenje otkaza skida samo ono što je otkaz vratio.
+type Part = "all" | "dres" | "set";
+type Moved = Part | "none";
+type Suffix = "" | "-dres" | "-set";
+export type StockState = `taken${Suffix}` | `returned${Suffix}` | "none";
+const suffixOf = (m: Part): Suffix => (m === "all" ? "" : `-${m}`);
+const partOf = (state: string | null | undefined): Part => (state?.endsWith("-dres") ? "dres" : state?.endsWith("-set") ? "set" : "all");
+const takenState = (m: Moved): StockState => (m === "none" ? "none" : `taken${suffixOf(m)}`);
+
 // Je li stavka (vjerojatno) skinula zalihu.
-export type StockState = "taken" | "none" | "returned";
 export function stockWasTaken(it: { stockState?: string | null }, orderCreatedAt: Date): boolean {
-  if (it.stockState) return it.stockState === "taken";
+  if (it.stockState) return it.stockState.startsWith("taken");
   return orderCreatedAt >= STOCK_TRACKING_SINCE;
 }
-// Rezultat skidanja (decrementSizeStock) → stanje za upis.
-export const takenState = (done: boolean | undefined): StockState => (done ? "taken" : "none");
 
 // "changed" = broj je promijenjen; "empty" = već je 0 (nema se što skinuti); "untracked" = broj nije upisan (ili greška).
 type Adjusted = "changed" | "empty" | "untracked";
@@ -80,9 +88,9 @@ async function adjustSize(slug: string, size: string, qty: number, sign: 1 | -1)
 // Zajednička logika: sign -1 = skini (narudžba), sign +1 = vrati (otkaz/povrat).
 // Dira SAMO veličine koje već imaju upisan broj — ista pravila kao kod skidanja,
 // pa se nikad ne "izmisli" zaliha za veličinu koja se ne prati.
-// Vraća po stavci je li zaliha stvarno promijenjena (za zapis stockState).
-async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 | -1): Promise<boolean[]> {
-  const done: boolean[] = (items ?? []).map(() => false);
+// parts[i] = koji dio paketa s dresom dirati (bez toga oba). Vraća po stavci što je stvarno promijenjeno.
+async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 | -1, parts?: Part[]): Promise<Moved[]> {
+  const done: Moved[] = (items ?? []).map(() => "none");
   if (!process.env.DATABASE_URL || !items?.length) return done;
 
   let changed = false;
@@ -94,20 +102,22 @@ async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 
 
     // Poklon paket bez dresa nema veličine — zaliha je ukupni CustomProduct.stock.
     if (isPaketSlug(slug) && !isPaketKitSlug(slug)) {
-      if (!size) done[idx] = (await adjustTotal(slug, qty, sign)) === "changed";
-      changed ||= done[idx];
+      if (!size && (await adjustTotal(slug, qty, sign)) === "changed") done[idx] = "all";
+      changed ||= done[idx] !== "none";
       continue;
     }
 
     if (!size) continue;
 
+    const kit = isPaketKitSlug(slug);
+    const part: Part = kit ? parts?.[idx] ?? "all" : "all";
     // Paket s dresom: skida se dres koji je u njemu (zajednička zaliha)…
-    const sized = await adjustSize(paketJerseySlug(slug) ?? slug, size, qty, sign);
+    const sized = part !== "set" && (await adjustSize(paketJerseySlug(slug) ?? slug, size, qty, sign)) === "changed";
     // …i isti set igračaka kao paket bez dresa (ako mu je upisana količina).
-    const toys = isPaketKitSlug(slug) ? await adjustTotal(paketBaseSlug(slug), qty, sign) : "untracked";
-    changed ||= sized === "changed" || toys === "changed";
-    // Dres s 0 se NE broji kao skinut (otkaz bi izmislio komad). Ako se dres ne prati, odlučuje set.
-    done[idx] = sized === "changed" || (sized === "untracked" && toys === "changed");
+    const toys = kit && part !== "dres" && (await adjustTotal(paketBaseSlug(slug), qty, sign)) === "changed";
+    changed ||= sized || toys;
+    // Broj koji je već 0 ili nije upisan se NE broji kao skinut (otkaz bi izmislio komad).
+    done[idx] = !kit ? (sized ? "all" : "none") : sized && toys ? "all" : sized ? "dres" : toys ? "set" : "none";
   }
   // Trgovina drži zalihe u kešu do 1 h — bez ovoga bi rasprodana veličina još
   // izgledala dostupnom (i provjera na blagajni bi je propustila).
@@ -115,21 +125,18 @@ async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 
   return done;
 }
 
-export async function decrementSizeStock(items: OrderedItem[] | undefined | null): Promise<boolean[]> {
-  return adjustSizeStock(items, -1);
-}
-
-// Vraćanje zalihe kad je narudžba otkazana / vraćena (paket se vratio).
-export async function incrementSizeStock(items: OrderedItem[] | undefined | null): Promise<boolean[]> {
-  return adjustSizeStock(items, 1);
+// Skidanje za novu narudžbu → po stavci stanje za upis u OrderItem.stockState.
+export async function decrementSizeStock(items: OrderedItem[] | undefined | null): Promise<StockState[]> {
+  return (await adjustSizeStock(items, -1)).map(takenState);
 }
 
 // Admin stavke (imaju id): skini zalihu i zapiši po stavci je li stvarno skinuta.
-export async function takeStockForItems(items: { id: string; slug: string | null; size: string | null; quantity: number }[]): Promise<void> {
+export async function takeStockForItems(items: { id: string; slug: string | null; size: string | null; quantity: number; stockState?: string | null }[]): Promise<void> {
   const list = items.filter((it) => it.slug);
   if (!list.length) return;
-  const done = await decrementSizeStock(list);
-  await markStockTaken(list.map((it) => it.id), done);
+  // Poništenje otkaza skida samo vraćeni dio; nova ili promijenjena stavka sve.
+  const moved = await adjustSizeStock(list, -1, list.map((it) => (it.stockState?.startsWith("returned") ? partOf(it.stockState) : "all")));
+  await markStock(list.map((it, i) => ({ id: it.id, state: takenState(moved[i]) })));
 }
 
 // Admin stavke: vrati zalihu SAMO za one koje su je (vjerojatno) skinule. Vraćene se
@@ -142,19 +149,20 @@ export async function returnStockForItems(
 ): Promise<string[]> {
   const list = items.filter((it) => it.slug && stockWasTaken(it, orderCreatedAt));
   if (!list.length) return [];
-  const done = await incrementSizeStock(list);
-  const ids = list.filter((_, i) => done[i]).map((it) => it.id);
-  if (opts.mark === false) return ids; // obrisane stavke — nema što označiti
-  if (ids.length) await prisma.orderItem.updateMany({ where: { id: { in: ids } }, data: { stockState: "returned" } }).catch((e) => console.error("[stock] mark failed", e));
-  return ids;
+  const moved = await adjustSizeStock(list, 1, list.map((it) => partOf(it.stockState)));
+  const marks = list.flatMap((it, i) => {
+    const m = moved[i];
+    return m === "none" ? [] : [{ id: it.id, state: `returned${suffixOf(m)}` as StockState }];
+  });
+  if (opts.mark !== false) await markStock(marks); // obrisane stavke nema što označiti
+  return marks.map((m) => m.id);
 }
 
-async function markStockTaken(ids: string[], done: boolean[]) {
-  const yes = ids.filter((_, i) => done[i]);
-  const no = ids.filter((_, i) => !done[i]);
+async function markStock(marks: { id: string; state: StockState }[]) {
+  const byState = new Map<StockState, string[]>();
+  for (const { id, state } of marks) byState.set(state, [...(byState.get(state) ?? []), id]);
   try {
-    if (yes.length) await prisma.orderItem.updateMany({ where: { id: { in: yes } }, data: { stockState: "taken" } });
-    if (no.length) await prisma.orderItem.updateMany({ where: { id: { in: no } }, data: { stockState: "none" } });
+    for (const [stockState, ids] of Array.from(byState)) await prisma.orderItem.updateMany({ where: { id: { in: ids } }, data: { stockState } });
   } catch (e) {
     console.error("[stock] mark failed", e);
   }
@@ -175,7 +183,7 @@ export async function adjustOrderStock(orderId: string, sign: 1 | -1): Promise<s
     const items = order.items.map((it) => ({ ...it, quantity: it.quantity || 1 }));
     if (sign > 0) return await returnStockForItems(items, order.createdAt);
     // Poništenje otkaza/povrata: ponovno skini SAMO ono što je otkaz stvarno vratio.
-    await takeStockForItems(items.filter((it) => it.stockState === "returned"));
+    await takeStockForItems(items.filter((it) => it.stockState?.startsWith("returned")));
   } catch (e) {
     console.error("[stock] adjustOrderStock failed", orderId, sign, e);
   }

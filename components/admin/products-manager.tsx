@@ -26,6 +26,8 @@ type Product = {
   sizeStock: Record<string, number>;
   // Paket s dresom: slug dresa na kojem se vodi zaliha po veličini (ovdje samo za čitanje).
   stockFrom?: string | null;
+  // Paket s dresom: set igračaka (vodi se na paketu bez dresa) je rasprodan.
+  toysOut?: boolean;
   sizeList: string[];
   outOfStock: string;
   soldOutSizes: string[];
@@ -69,7 +71,7 @@ function stockInfo(p: Product): StockInfo {
     .map(([s]) => s);
   const rank = (s: string) => (list.indexOf(s) === -1 ? 999 : list.indexOf(s));
   const order = (arr: string[]) => [...arr].sort((a, b) => rank(a) - rank(b));
-  const soldOutAll = p.outOfStock === "all" || (list.length > 0 && list.every((s) => missing.has(s)));
+  const soldOutAll = !!p.toysOut || p.outOfStock === "all" || (list.length > 0 && list.every((s) => missing.has(s)));
   return { missing: order([...missing]), low: order(low), soldOutAll };
 }
 
@@ -97,8 +99,10 @@ type NabavaRow = { p: Product; size: string; status: "rasprodano" | "malo"; stan
 // ono što još ima; za rasprodanu veličinu barem 1 kom.
 function nabavaRows(products: Product[], includeHidden: boolean): NabavaRow[] {
   const rows: NabavaRow[] = [];
+  // Skriveni dres koji se prodaje kroz vidljiv paket i dalje treba naručivati.
+  const inPaket = new Set(products.filter((p) => p.stockFrom && !p.hidden).map((p) => p.stockFrom));
   for (const p of products) {
-    if (p.hidden && !includeHidden) continue;
+    if (p.hidden && !includeHidden && !inPaket.has(p.slug)) continue;
     if (p.stockFrom) continue; // isti komadi već su na popisu kod samog dresa
     const info = stockInfo(p);
     for (const s of info.missing) {
@@ -499,7 +503,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
           </div>
           {(() => {
             const info = stockInfo(p);
-            if (info.soldOutAll) return <div className="mt-0.5 text-[11px] font-semibold text-[var(--a-bad)]">⛔ Sve rasprodano</div>;
+            if (info.soldOutAll) return <div className="mt-0.5 text-[11px] font-semibold text-[var(--a-bad)]">⛔ {p.toysOut ? "Rasprodano: nema seta igračaka" : "Sve rasprodano"}</div>;
             if (!info.missing.length && !info.low.length) return null;
             return (
               <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] font-medium">
@@ -530,10 +534,11 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
         <div className="flex items-center gap-1">
           <input
             value={stock}
+            disabled={!!p.stockFrom}
             onChange={(e) => setStock(e.target.value.replace(/[^0-9]/g, ""))}
             inputMode="numeric"
             placeholder="auto"
-            title="Količina na stanju (prazno = automatski)"
+            title={p.stockFrom ? "Količina seta igračaka — upisuje se na paketu bez dresa" : "Količina na stanju (prazno = automatski)"}
             className="w-14 rounded-[10px] border border-[var(--a-line)] bg-[var(--a-surface-2)] px-2 py-1 text-sm text-[var(--a-text)] outline-none focus:border-[var(--a-text-3)] focus:bg-[var(--a-card)]"
           />
           <span className="text-xs text-[var(--a-text-3)]">kom</span>
@@ -590,7 +595,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
             </button>
           );
         })}
-        {p.stockFrom && <span className="w-full text-[11px] text-[var(--a-text-3)]">🔗 Zaliha je zajednička s dresom <b className="text-[var(--a-text-2)]">{p.stockFrom}</b> — mijenjaj je tamo.</span>}
+        {p.stockFrom && <span className="w-full text-[11px] text-[var(--a-text-3)]">🔗 Zaliha je zajednička s dresom <b className="text-[var(--a-text-2)]">{p.stockFrom}</b> — mijenjaj je tamo. Količina seta igračaka upisuje se na paketu bez dresa.</span>}
       </div>
       )}
 

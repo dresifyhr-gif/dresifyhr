@@ -22,7 +22,8 @@ export function linkPaketStock(p: Jersey, jerseyOf: (slug: string) => Jersey | u
     out = {
       ...p,
       sizeStock: Object.keys(stock).length ? stock : undefined,
-      soldOutSizes: Array.from(new Set([...(p.soldOutSizes ?? []), ...gone]))
+      stock: undefined, // količina seta se vodi na paketu bez dresa
+      soldOutSizes: gone // samo s dresa: staro označavanje na paketu se u adminu više ne može maknuti
     };
   }
 

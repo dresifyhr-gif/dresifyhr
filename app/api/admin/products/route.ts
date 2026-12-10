@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { jerseys, adultSizes, kidSizes, streetwearSizes, getJerseyDescription, getJerseySizeOptions } from "@/lib/data/jerseys";
 import { COST_DRES_EUR, COST_PAKET_EUR, JERSEY_PRICE_EUR } from "@/lib/site";
 import { getSettingsFresh } from "@/lib/settings";
-import { isPaketKitSlug, isPaketSlug, paketJerseySlug } from "@/lib/paket";
+import { isPaketKitSlug, isPaketSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
 import { customToJersey, linkPaketRow, type CustomRow } from "@/lib/data/product-overrides";
 import { getJerseyGallery } from "@/lib/data/jersey-media";
 import { HANGER_IMAGES } from "@/lib/data/ormar-hanger";
@@ -175,6 +175,7 @@ export async function GET() {
   const customBySlug = new Map(customRows.map((c) => [c.slug, c]));
   const customProducts = customRows.map((c) => {
     const jersey = linkPaketRow(c, customBySlug, overrides);
+    const toys = isPaketKitSlug(c.slug) ? customBySlug.get(paketBaseSlug(c.slug)) : undefined; // isti set igračaka
     const stockFrom = paketJerseySlug(c.slug); // zaliha se vodi na ovom dresu (ovdje samo za čitanje)
     const streetwear = (c.category ?? "dres") === "streetwear";
     const s = soldMap.get(c.slug);
@@ -199,7 +200,8 @@ export async function GET() {
       category: c.category ?? "dres",
       custom: true,
       price: c.price,
-      stock: c.stock ?? null,
+      stock: stockFrom ? toys?.stock ?? null : c.stock ?? null,
+      toysOut: !!toys && (toys.stock === 0 || toys.outOfStock === "all"),
       sizeStock: stockFrom ? jersey.sizeStock ?? {} : parseSizeStockObj(c.sizeStock ?? null),
       stockFrom,
       sizeList: sizeListFor(jersey),
@@ -274,9 +276,8 @@ export async function POST(request: Request) {
         ...(igracIn ? { igrac: igracIn } : {}),
         ...(ligaIn ? { liga: ligaIn } : {}),
         ...(imagesIn ? { images: JSON.stringify(imagesIn) } : {}),
-        stock: stockVal,
-        // Paket s dresom: veličine se vode na dresu — ovdje se ne prepisuju (prikazane su samo za čitanje).
-        ...(paketJerseySlug(slug) ? {} : { sizeStock: sizeStockVal, soldOutSizes: sizes.join(",") }),
+        // Paket s dresom: veličine se vode na dresu, a količina seta na paketu bez dresa — ovdje samo za čitanje.
+        ...(paketJerseySlug(slug) ? {} : { stock: stockVal, sizeStock: sizeStockVal, soldOutSizes: sizes.join(",") }),
         outOfStock,
         ...(sizesIn !== undefined ? { sizes: sizesIn.length ? sizesIn.join(",") : null } : {}),
         hidden,
