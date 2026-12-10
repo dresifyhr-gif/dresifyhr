@@ -35,6 +35,7 @@ const LINKS_HR = [
   { label: "Kompleti", href: "/slozi-mix/" },
   { label: "Trenirke", href: "/trenirke/" },
   { label: "Streetwear", href: "/streetwear/" },
+  { label: "Paketi", href: "/paketi/" },
   { label: "Igre", href: "/igre/" },
   { label: "Kontakt", href: "/kontakt/" },
 ];
@@ -42,6 +43,7 @@ const LINKS_EN = [
   { label: "Kits", href: "/slozi-mix/" },
   { label: "Tracksuits", href: "/trenirke/" },
   { label: "Streetwear", href: "/streetwear/" },
+  { label: "Gift sets", href: "/paketi/" },
   { label: "Games", href: "/igre/" },
   { label: "Contact", href: "/kontakt/" },
 ];
@@ -52,9 +54,11 @@ const GAME_ROUTES = ["/igre", "/igra", "/kviz", "/pehar", "/zongliranje", "/kolo
 function activeHref(pathname: string | null): string | null {
   const p = (pathname ?? "/").replace(/^\/cisto-demo\/final/, "").replace(/\/$/, "") || "/";
   const under = (base: string) => p === base || p.startsWith(`${base}/`);
+  // Poklon paket živi na /dres/poklon-paket-… — u izborniku je pod "Paketi".
+  if (p.startsWith("/dres/poklon-paket-")) return "/paketi/";
   if (under("/dresovi") || under("/dres")) return CATALOG_PAGE;
   if (GAME_ROUTES.some(under)) return "/igre/";
-  for (const href of ["/slozi-mix/", "/trenirke/", "/streetwear/", "/kontakt/"]) if (under(href.slice(0, -1))) return href;
+  for (const href of ["/slozi-mix/", "/trenirke/", "/streetwear/", "/paketi/", "/kontakt/"]) if (under(href.slice(0, -1))) return href;
   return null;
 }
 

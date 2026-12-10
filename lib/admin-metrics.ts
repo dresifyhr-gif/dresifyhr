@@ -5,7 +5,8 @@ import { jerseys } from "@/lib/data/jerseys";
 import { getSettingsFresh } from "@/lib/settings";
 import { phoneKey } from "@/lib/utils";
 import { mixAddonPhrases, mixAddonsInText } from "@/lib/mix";
-import { COST_FIGURA_EUR, COST_KAPA_EUR, COST_LOPTA_EUR } from "@/lib/site";
+import { COST_FIGURA_EUR, COST_KAPA_EUR, COST_LOPTA_EUR, COST_PAKET_EUR } from "@/lib/site";
+import { PAKET_SLUG_PREFIX, isPaketKitSlug, isPaketSlug } from "@/lib/paket";
 
 const DAY = 86_400_000;
 // Nabavne cijene (dres/komplet) dolaze iz Postavki — svježe iz baze (getSettingsFresh).
@@ -36,8 +37,10 @@ const GLS_LOGIC_SINCE = new Date("2026-07-28T00:00:00Z");
 const FREE_FOR_ALL_BEFORE = new Date("2026-08-03T00:00:00Z");
 
 type ShipItem = { slug?: string | null; klub?: string | null; igrac?: string | null };
+// Poklon paket nikad nije komplet (ima svoju nabavu), čak i da naziv sadrži "komplet".
 const itemIsKomplet = (it: ShipItem) =>
-  /komplet/i.test(it.slug || "") || /komplet/i.test(it.klub || "") || /komplet/i.test(it.igrac || "");
+  !isPaketSlug(it.slug) &&
+  (/komplet/i.test(it.slug || "") || /komplet/i.test(it.klub || "") || /komplet/i.test(it.igrac || ""));
 const glsCostFor = (goods: number, items: ShipItem[], threshold: number) =>
   items.some(itemIsKomplet) || goods > threshold ? GLS_SHIP_OVER : GLS_SHIP_UNDER;
 
@@ -106,12 +109,17 @@ export async function getDashboardMetrics() {
   const longSleeveP = prisma.customProduct.findMany({ where: { category: "dugi-rukav" }, select: { slug: true } });
   // Trenirka slugovi — svoja nabava (16€), isto tako izdvojeni od običnog dresa.
   const trenirkaP = prisma.customProduct.findMany({ where: { category: "trenirka" }, select: { slug: true } });
+  // Poklon paket (po slugu, jer OrderItem nema kategoriju): ulazi u "dres" grupu
+  // (costDres) pa mu se dodaje delta do prave nabave — bez dresa 14 €, s dresom
+  // 14 € + costDres (dječji dres i hlačice). Za sve ostalo 0.
+  const paketExtra = (slug?: string | null) =>
+    isPaketKitSlug(slug) ? COST_PAKET_EUR : isPaketSlug(slug) ? COST_PAKET_EUR - costDres : 0;
   // Točan profit = Σ prodajne cijene artikala − popust − nabava (komplet 18€, dres 6€).
   const profitFor = async (orderWhere: object = {}) => {
     const sw = [...streetwearSlugs];
     const ls = [...longSleeveSlugs];
     const ts = [...trenirkaSlugs];
-    const [all, komplet, street, longSleeve, trenirka, disc, mixLopta, mixKapa, mixFigura] = await Promise.all([
+    const [all, komplet, street, longSleeve, trenirka, disc, mixLopta, mixKapa, mixFigura, paketRows] = await Promise.all([
       prisma.orderItem.aggregate({ _sum: { unitPrice: true }, _count: true, where: { order: orderWhere } }),
       // Komplet BEZ streetweara (streetwear ima svoju nabavu, da se ne broji dvaput).
       // NULL-sigurno: `slug NOT IN (...)` je u SQL-u NULL za retke bez sluga, pa bi
@@ -124,7 +132,9 @@ export async function getDashboardMetrics() {
             ...(sw.length ? [{ OR: [{ slug: null }, { slug: { notIn: sw } }] }] : []),
             // Trenirke imaju slug "...-komplet" (npr. barcelona-komplet) ali NISU komplet
             // (nabava 16 €, ne 18 €) — inače bi se brojale i kao komplet i kao trenirka.
-            ...(ts.length ? [{ OR: [{ slug: null }, { slug: { notIn: ts } }] }] : [])
+            ...(ts.length ? [{ OR: [{ slug: null }, { slug: { notIn: ts } }] }] : []),
+            // Poklon paket nije komplet (svoja nabava, vidi paketExtra).
+            { OR: [{ slug: null }, { NOT: { slug: { startsWith: PAKET_SLUG_PREFIX } } }] }
           ]
         }
       }),
@@ -135,7 +145,9 @@ export async function getDashboardMetrics() {
       // "Složi svoj mix": lopta/kapa zapisane u igrac stavke ("+ lopta X", "+ kapa Y").
       prisma.orderItem.count({ where: { order: orderWhere, OR: mixAddonPhrases("lopta").map((ph) => ({ igrac: { contains: ph, mode: "insensitive" as const } })) } }),
       prisma.orderItem.count({ where: { order: orderWhere, OR: mixAddonPhrases("kapa").map((ph) => ({ igrac: { contains: ph, mode: "insensitive" as const } })) } }),
-      prisma.orderItem.count({ where: { order: orderWhere, OR: mixAddonPhrases("figura").map((ph) => ({ igrac: { contains: ph, mode: "insensitive" as const } })) } })
+      prisma.orderItem.count({ where: { order: orderWhere, OR: mixAddonPhrases("figura").map((ph) => ({ igrac: { contains: ph, mode: "insensitive" as const } })) } }),
+      // Poklon paketi (po retku, kao ostali count-ovi) — varijanta po slugu.
+      prisma.orderItem.findMany({ where: { order: orderWhere, slug: { startsWith: PAKET_SLUG_PREFIX } }, select: { slug: true } })
     ]);
     const count = all._count;
     const revenue = all._sum.unitPrice ?? 0;
@@ -149,7 +161,8 @@ export async function getDashboardMetrics() {
       (count - street - komplet) * costDres +
       longSleeve * (costLongSleeve - costDres) +
       trenirka * (costTrenirka - costDres) +
-      mixLopta * COST_LOPTA_EUR + mixKapa * COST_KAPA_EUR + mixFigura * COST_FIGURA_EUR;
+      mixLopta * COST_LOPTA_EUR + mixKapa * COST_KAPA_EUR + mixFigura * COST_FIGURA_EUR +
+      paketRows.reduce((sum, r) => sum + paketExtra(r.slug), 0);
     return revenue - discount - cost;
   };
 
@@ -302,6 +315,7 @@ export async function getDashboardMetrics() {
   // Rezultat se dijeli po vlasničkom udjelu (igorSharePct). Ovo je čisti profit, ne bruto cash.
   const lifeShareIgor = Math.min(100, Math.max(0, igorSharePct)) / 100;
   let lifeMix = 0; // nabava lopti/kapa iz "Složi svoj mix"
+  let lifePaket = 0; // delta nabave poklon paketa (iznad costDres), vidi paketExtra
   let lifeNet = 0, lifeD = 0, lifeK = 0, lifeS = 0, lifeL = 0, lifeTr = 0, lifeShipPL = 0, lifeCollectedCount = 0;
   let lifeDelivMargin = 0, lifeDelivFreeCost = 0, lifeFreeShipCount = 0, lifePaidShipCount = 0; // razdvojena dostava
   for (const o of allSentOrders) {
@@ -311,6 +325,7 @@ export async function getDashboardMetrics() {
     for (const it of o.items) {
       const q = it.quantity || 1;
       lifeMix += mixCost(it) * q;
+      lifePaket += paketExtra(it.slug) * q;
       if (it.slug && streetwearSlugs.has(it.slug)) lifeS += q;
       else if (itemIsKomplet(it) && !(it.slug && trenirkaSlugs.has(it.slug))) lifeK += q;
       else { lifeD += q; if (it.slug && longSleeveSlugs.has(it.slug)) lifeL += q; else if (it.slug && trenirkaSlugs.has(it.slug)) lifeTr += q; }
@@ -323,7 +338,7 @@ export async function getDashboardMetrics() {
   }
   const lifeReturnPL = returned.reduce((s, o) => s + shipPLFor({ ...o, status: "returned" }, freeShipThreshold, deliveryCost, returnCost), 0);
   // Dugi rukav je uključen u lifeD (za prikaz "dresovi"); korigiramo mu nabavu na 10€.
-  const lifeCost = lifeD * costDres + lifeK * costKomplet + lifeS * costStreetwear + lifeL * (costLongSleeve - costDres) + lifeTr * (costTrenirka - costDres) + lifeMix;
+  const lifeCost = lifeD * costDres + lifeK * costKomplet + lifeS * costStreetwear + lifeL * (costLongSleeve - costDres) + lifeTr * (costTrenirka - costDres) + lifeMix + lifePaket;
   const lifeMargin = lifeNet - lifeCost + lifeShipPL + lifeReturnPL;
   const lifeCleanProfit = lifeMargin - adSpendTotal; // čista zarada oba partnera zajedno
   const lifeProfit = {
@@ -364,7 +379,7 @@ export async function getDashboardMetrics() {
   // poravnanje). Kompleti se broje odvojeno od dresova (drukčija marža).
   // Trenirke ("barcelona-komplet") nisu komplet — imaju svoju nabavu (trenirkaSlugs).
   const isKomplet = (it: { slug?: string | null; klub?: string | null; igrac?: string | null }) =>
-    !(it.slug && trenirkaSlugs.has(it.slug)) &&
+    !(it.slug && trenirkaSlugs.has(it.slug)) && !isPaketSlug(it.slug) &&
     (/komplet/i.test(it.slug || "") || /komplet/i.test(it.klub || "") || /komplet/i.test(it.igrac || ""));
   // ── Faza B: sve ovisi o sinceFilter → jedan paralelni batch (bez sekvencijalnih upita) ──
   const [igor, ivica, unassigned, cashOrders, collectedCashOrders, shippedProfitTotal, adsAgg] = await Promise.all([
@@ -382,7 +397,7 @@ export async function getDashboardMetrics() {
     profitFor({ status: { in: ["shipped", "done"] }, ...sinceFilter }),
     prisma.adSpend.groupBy({ by: ["paidBy"], _sum: { amount: true }, where: lastSettlement ? { date: { gt: lastSettlement.settledAt } } : undefined })
   ]);
-  const mkCash = () => ({ sentCount: 0, sentDresovi: 0, sentKompleti: 0, sentStreet: 0, collected: 0, collectedDresovi: 0, collectedKompleti: 0, collectedStreet: 0, collectedLong: 0, collectedTren: 0, pending: 0, pendingDresovi: 0, pendingKompleti: 0, pendingStreet: 0, pendingLong: 0, pendingTren: 0, pendingMix: 0, collectedMix: 0, pendingMargin: 0, collectedOsobno: 0, collectedOsobnoCount: 0 });
+  const mkCash = () => ({ sentCount: 0, sentDresovi: 0, sentKompleti: 0, sentStreet: 0, collected: 0, collectedDresovi: 0, collectedKompleti: 0, collectedStreet: 0, collectedLong: 0, collectedTren: 0, pending: 0, pendingDresovi: 0, pendingKompleti: 0, pendingStreet: 0, pendingLong: 0, pendingTren: 0, pendingMix: 0, collectedMix: 0, pendingPaket: 0, collectedPaket: 0, pendingMargin: 0, collectedOsobno: 0, collectedOsobnoCount: 0 });
   const cashSplit: Record<"igor" | "ivica", ReturnType<typeof mkCash>> = { igor: mkCash(), ivica: mkCash() };
   let freeDeliveries = 0; // prikupljene narudžbe s besplatnom dostavom (mi platili dostavu ~5€)
   for (const o of cashOrders) {
@@ -390,16 +405,16 @@ export async function getDashboardMetrics() {
     if (!who) continue;
     const amt = o.total - (o.shipping ?? 0);
     let d = 0, k = 0;
-    let s = 0, l = 0, tr = 0, mx = 0;
-    for (const it of o.items) { const q = it.quantity || 1; mx += mixCost(it) * q; if (it.slug && streetwearSlugs.has(it.slug)) s += q; else if (isKomplet(it)) k += q; else { d += q; if (it.slug && longSleeveSlugs.has(it.slug)) l += q; else if (it.slug && trenirkaSlugs.has(it.slug)) tr += q; } }
+    let s = 0, l = 0, tr = 0, mx = 0, pk = 0;
+    for (const it of o.items) { const q = it.quantity || 1; mx += mixCost(it) * q; pk += paketExtra(it.slug) * q; if (it.slug && streetwearSlugs.has(it.slug)) s += q; else if (isKomplet(it)) k += q; else { d += q; if (it.slug && longSleeveSlugs.has(it.slug)) l += q; else if (it.slug && trenirkaSlugs.has(it.slug)) tr += q; } }
     const b = cashSplit[who];
     b.sentCount++; b.sentDresovi += d; b.sentKompleti += k; b.sentStreet += s;
-    if (!o.cashCollected) { b.pending += amt; b.pendingDresovi += d; b.pendingKompleti += k; b.pendingStreet += s; b.pendingLong += l; b.pendingTren += tr; b.pendingMix += mx; }
+    if (!o.cashCollected) { b.pending += amt; b.pendingDresovi += d; b.pendingKompleti += k; b.pendingStreet += s; b.pendingLong += l; b.pendingTren += tr; b.pendingMix += mx; b.pendingPaket += pk; }
   }
   // Neto marža neprikupljenog (fali) po osobi = bruto pending − nabava robe u tim narudžbama.
   for (const who of ["igor", "ivica"] as const) {
     const b = cashSplit[who];
-    b.pendingMargin = b.pending - (b.pendingDresovi * costDres + b.pendingKompleti * costKomplet + b.pendingStreet * costStreetwear + b.pendingLong * (costLongSleeve - costDres) + b.pendingTren * (costTrenirka - costDres) + b.pendingMix);
+    b.pendingMargin = b.pending - (b.pendingDresovi * costDres + b.pendingKompleti * costKomplet + b.pendingStreet * costStreetwear + b.pendingLong * (costLongSleeve - costDres) + b.pendingTren * (costTrenirka - costDres) + b.pendingMix + b.pendingPaket);
   }
   let shipPLCollected = 0; // saldo dostave nad prikupljenim narudžbama (GLS marža − besplatne dostave)
   for (const o of collectedCashOrders) {
@@ -409,13 +424,13 @@ export async function getDashboardMetrics() {
     if (!who) continue;
     const amt = o.total - (o.shipping ?? 0);
     let d = 0, k = 0;
-    let s = 0, l = 0, tr = 0, mx = 0;
+    let s = 0, l = 0, tr = 0, mx = 0, pk = 0;
     // Dugi rukav i trenirka ulaze u 'd' (za prikaz "dresovi") ALI se i posebno broje,
     // da im collectedCost prizna pravu nabavu (10€/16€), kao lifeCost i pendingMargin.
-    for (const it of o.items) { const q = it.quantity || 1; mx += mixCost(it) * q; if (it.slug && streetwearSlugs.has(it.slug)) s += q; else if (isKomplet(it)) k += q; else { d += q; if (it.slug && longSleeveSlugs.has(it.slug)) l += q; else if (it.slug && trenirkaSlugs.has(it.slug)) tr += q; } }
+    for (const it of o.items) { const q = it.quantity || 1; mx += mixCost(it) * q; pk += paketExtra(it.slug) * q; if (it.slug && streetwearSlugs.has(it.slug)) s += q; else if (isKomplet(it)) k += q; else { d += q; if (it.slug && longSleeveSlugs.has(it.slug)) l += q; else if (it.slug && trenirkaSlugs.has(it.slug)) tr += q; } }
     const b = cashSplit[who];
     b.collected += amt; b.collectedDresovi += d; b.collectedKompleti += k; b.collectedStreet += s;
-    b.collectedLong += l; b.collectedTren += tr; b.collectedMix += mx;
+    b.collectedLong += l; b.collectedTren += tr; b.collectedMix += mx; b.collectedPaket += pk;
     // Osobna predaja: novac na ruke (ulazi u Prikupio), posebno izdvojeno za prikaz.
     if (o.courier === "osobno") { b.collectedOsobno += amt; b.collectedOsobnoCount++; }
     // Besplatna dostava = isto pravilo kao shipPLFor (jedna definicija): pl < 0 znači da je
@@ -478,11 +493,12 @@ export async function getDashboardMetrics() {
   const collectedLong = cashSplit.igor.collectedLong + cashSplit.ivica.collectedLong;
   const collectedTren = cashSplit.igor.collectedTren + cashSplit.ivica.collectedTren;
   const collectedMix = cashSplit.igor.collectedMix + cashSplit.ivica.collectedMix;
+  const collectedPaket = cashSplit.igor.collectedPaket + cashSplit.ivica.collectedPaket;
   // Nabava koja se PRVO vraća Ivici. Dugi rukav i trenirka su unutar collectedDresovi
   // (osnovnih 6€), pa im ovdje dodajemo samo deltu do prave nabave (10€ / 16€) —
   // isti obrazac kao lifeCost i pendingMargin (prije se ovdje NIJE primjenjivao → Ivica zakinuta).
   const collectedCost = collectedDresovi * costDres + collectedKompleti * costKomplet + collectedStreet * costStreetwear
-    + collectedLong * (costLongSleeve - costDres) + collectedTren * (costTrenirka - costDres) + collectedMix; // Ivici nazad
+    + collectedLong * (costLongSleeve - costDres) + collectedTren * (costTrenirka - costDres) + collectedMix + collectedPaket; // Ivici nazad (paket: delta do 14/20 €)
   // Saldo dostave (GLS marža + / besplatne dostave −) i povrati (−) ulaze u maržu
   // prije podjele, pa ih oboje snose pola-pola.
   const collectedMargin = totalCollected - collectedCost + shipPLCollected + shipPLReturnedSettle;

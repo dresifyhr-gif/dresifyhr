@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { Check, Minus, Plus, Trash2 } from "lucide-react";
 
 import { useCart, type CartItem } from "@/components/providers/cart-provider";
 import { HangerThumb } from "@/components/site/hanger-thumb";
 import { hangerThumbSrc } from "@/lib/hanger-thumb";
+import { isPaket, isPaketWithKit } from "@/lib/paket";
 import { FREE_SHIPPING_THRESHOLD_EUR } from "@/lib/site";
 import { cn, repairText } from "@/lib/utils";
 
@@ -39,13 +41,27 @@ export function CartThumb({
   className,
   sizes = "80px"
 }: {
-  item: Pick<CartItem, "slug" | "klub" | "igrac" | "imageSrc">;
+  item: Pick<CartItem, "slug" | "klub" | "igrac" | "imageSrc"> & { category?: string };
   manifest?: HangerThumbManifest | null;
   className?: string;
   sizes?: string;
 }) {
   const src = (manifest ?? THUMBS).get(item.slug) ?? item.imageSrc;
   const alt = `${repairText(item.klub)} ${repairText(item.igrac)}`;
+  // Poklon paket: vodoravna 3:2 slika na #262626, izrezana (cover) na glavni dio.
+  if (isPaket(item)) {
+    return (
+      <div className={cn("relative shrink-0 overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#262626]", className)}>
+        {src ? (
+          // Uski okvir: izrez na glavno (bez dresa: lopta + figura u sredini; s dresom: dres lijevo),
+          // u većoj rezoluciji jer se slika zumira.
+          <Image src={src} alt={alt} fill sizes="240px" className={cn("object-cover", isPaketWithKit(item) ? "object-[12%_50%]" : "object-center")} />
+        ) : (
+          <div className="flex h-full items-center justify-center font-heading text-[11px] tracking-[0.18em] text-white/30">DRESIFY</div>
+        )}
+      </div>
+    );
+  }
   return <HangerThumb src={src} alt={alt} sizes={sizes} className={className} />;
 }
 

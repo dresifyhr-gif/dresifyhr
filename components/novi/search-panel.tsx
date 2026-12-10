@@ -20,7 +20,8 @@ const CATEGORIES = [
   { href: "/dresovi/", hr: "Dresovi", en: "Jerseys" },
   { href: "/slozi-mix/", hr: "Kompleti", en: "Kits" },
   { href: "/trenirke/", hr: "Trenirke", en: "Tracksuits" },
-  { href: "/streetwear/", hr: "Streetwear", en: "Streetwear" }
+  { href: "/streetwear/", hr: "Streetwear", en: "Streetwear" },
+  { href: "/paketi/", hr: "Paketi", en: "Gift sets" }
 ];
 
 const fold = (v: string) => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");

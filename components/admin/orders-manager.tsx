@@ -6,6 +6,7 @@ import { formatCroatianPhone, phoneKey } from "@/lib/utils";
 import { waLink } from "@/components/admin/ui";
 import { adminPost } from "@/lib/admin-fetch";
 import { osobnoFixedBy } from "@/lib/osobno";
+import { isSizelessPaket } from "@/lib/paket";
 import { ProductPicker, refreshOrderCatalog } from "@/components/admin/product-picker";
 
 const eur = (n: number) =>
@@ -109,7 +110,8 @@ function ItemsEditor({ orderId, items, onSaved }: { orderId: string; items: Orde
 
   async function save() {
     if (saving) return;
-    if (rows.some((r) => r.slug && !r.size && (r.touched || r.id.startsWith("new:")))) { window.alert("Odaberi veličinu za svaki odabrani dres."); return; }
+    // poklon paket bez dresa nema veličinu — iznimka
+    if (rows.some((r) => r.slug && !r.size && !isSizelessPaket({ slug: r.slug }) && (r.touched || r.id.startsWith("new:")))) { window.alert("Odaberi veličinu za svaki odabrani dres."); return; }
     setSaving(true);
     const res = await adminPost(`/api/admin/orders/${orderId}/items/`, {
       items: rows.map((r) => ({
@@ -220,7 +222,7 @@ function NewOrderForm({ onCreated }: { onCreated: () => void }) {
     if (saving) return;
     if (!name.trim()) { setErr("Upiši ime kupca"); return; }
     if (!rows.some((r) => r.klub.trim() || r.igrac.trim() || Number(r.unitPrice) > 0)) { setErr("Dodaj barem jedan artikl"); return; }
-    if (rows.some((r) => r.slug && !r.size)) { setErr("Odaberi veličinu za svaki odabrani dres"); return; }
+    if (rows.some((r) => r.slug && !r.size && !isSizelessPaket({ slug: r.slug }))) { setErr("Odaberi veličinu za svaki odabrani dres"); return; }
     setErr(""); setSaving(true);
     const res = await fetch("/api/admin/orders/create/", {
       method: "POST",

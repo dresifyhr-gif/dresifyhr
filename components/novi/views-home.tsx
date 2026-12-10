@@ -14,7 +14,7 @@ import { ZiveSection, type ZiveData } from "@/components/clean-demo/final/zive/z
 import { ND_CSS } from "@/components/naslovnica/nd-css";
 import { jerseys, type Jersey } from "@/lib/data/jerseys";
 import { getOrmarRailItems, type OrmarRailItem } from "@/lib/data/ormar-items";
-import { getCatalogProducts, getStreetwearProducts, getTrenirkaProducts } from "@/lib/data/product-overrides";
+import { getCatalogProducts, getPaketProducts, getStreetwearProducts, getTrenirkaProducts } from "@/lib/data/product-overrides";
 import type { Locale } from "@/lib/i18n";
 
 import { NoviHomeIntro } from "./home-intro";
@@ -42,6 +42,8 @@ function slimProduct(j: Jersey): Jersey {
   if (j.hidden !== undefined) o.hidden = j.hidden;
   // samo oznaka "ima sliku" (f-catalog: images.length > 0 u preporučenom poretku), ne stvarni URL-ovi
   if (j.images?.length) o.images = IMG_FLAG;
+  // poklon paket nema sliku na vješalici — kartica crta product.images[0] (jedna 3:2 slika)
+  if (j.category === "paket" && j.images?.[0]?.src) o.images = [{ src: j.images[0].src }];
   return o;
 }
 const slimItem = (it: OrmarRailItem): OrmarRailItem => ({ ...it, product: slimProduct(it.product) });
@@ -54,12 +56,22 @@ export async function NoviHome({ below }: { below?: ReactNode }) {
   const dresovi = catalog.filter((j) => j.liga !== "Komplet");
   const streetwear = await getStreetwearProducts();
   const trenirke = await getTrenirkaProducts();
-  // Šipka = samo dresovi: bez trenirki, kompleta i dječjih hlačica na zasebnoj vješalici.
-  const items = interleaveByClub(
-    (await getOrmarRailItems())
+  const paketi = await getPaketProducts();
+  // Šipka = dresovi + trenirke (Igor 9.12.: trenirke se vrte zajedno s dresovima); bez kompleta
+  // i dječjih hlačica na zasebnoj vješalici. Trenirke se ravnomjerno raspodijele među dresove.
+  const railAll = await getOrmarRailItems();
+  const dresRail = interleaveByClub(
+    railAll
       .filter((it) => it.img.kind === "dres" && it.group !== "kompleti" && it.group !== "trenirke")
       .map((it) => (it.img.kind === "dres" && it.img.shorts ? { ...it, img: { kind: "dres" as const, back: it.img.back, ...(it.img.front ? { front: it.img.front } : {}) } } : it))
   );
+  const trenRail = railAll.filter((it) => it.img.kind === "trenirka");
+  const items: OrmarRailItem[] = [...dresRail];
+  if (trenRail.length && dresRail.length) {
+    const stride = (dresRail.length + trenRail.length) / trenRail.length;
+    // prva trenirka nakon nekoliko dresova (početak šipke ostaje dresovima)
+    trenRail.forEach((t, j) => items.splice(Math.min(items.length, Math.round(3 + j * stride)), 0, t));
+  }
 
   // Igor 18.11.: šipka počinje Maradonom (Boca Juniors 10) — prvi dres na naslovnici.
   // Igor 20.11.: ako je Maradona rasprodan (nije na šipki), krug počinje sljedećom legendom s popisa.
@@ -88,7 +100,7 @@ export async function NoviHome({ below }: { below?: ReactNode }) {
       <div className="f-root e-root d-root bg-[#0a0a0a] text-white [-webkit-tap-highlight-color:transparent]">
         <style dangerouslySetInnerHTML={{ __html: ND_CSS + D_CSS + IME_CSS + FILM_CSS + ZIVE_CSS }} />
         <EHome items={items.map(slimItem)} title={<NoviHomeIntro />} between={<ZiveSection data={zive} css={false} />}>
-          <FCatalog dresovi={dresovi.map(slimProduct)} streetwear={streetwear.map(slimProduct)} trenirke={trenirke.map(slimProduct)} />
+          <FCatalog dresovi={dresovi.map(slimProduct)} streetwear={streetwear.map(slimProduct)} trenirke={trenirke.map(slimProduct)} paketi={paketi.map(slimProduct)} />
         </EHome>
       </div>
       {/* izvan .d-root: živi dijelovi zadržavaju Bebas naslove */}

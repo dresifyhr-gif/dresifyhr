@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { jerseys } from "@/lib/data/jerseys";
-import { getCatalogProducts, getStreetwearProducts } from "@/lib/data/product-overrides";
+import { getCatalogProducts, getPaketProducts, getStreetwearProducts } from "@/lib/data/product-overrides";
 import { getJerseyClubCollections, getJerseyPlayerCollections } from "@/lib/data/seo-collections";
 import { repairText } from "@/lib/utils";
 
@@ -21,13 +21,15 @@ export async function GET(request: Request) {
   const q = (new URL(request.url).searchParams.get("q") || "").trim();
   if (!q) return NextResponse.json({ ok: true, results: [] });
 
-  const [catalog, streetwear, players, clubs] = await Promise.all([
+  const [catalog, streetwear, paketi, players, clubs] = await Promise.all([
     getCatalogProducts(jerseys),
     getStreetwearProducts(),
+    getPaketProducts(),
     getJerseyPlayerCollections(),
     getJerseyClubCollections()
   ]);
-  const all = [...catalog, ...streetwear];
+  // poklon paketi na kraju — "messi" prvo nađe dresove, pa tek onda pakete
+  const all = [...catalog, ...streetwear, ...paketi];
 
   // Igor 21.11.: "ronaldo dresovi" mora naći SVE Ronaldove dresove, a ne otvoriti jedan.
   // Riječi "dres/dresovi/jersey" ne sužavaju pretragu; ime igrača ili kluba vodi na njegovu stranicu.
@@ -60,7 +62,7 @@ export async function GET(request: Request) {
       slug: j.slug,
       klub: repairText(j.klub),
       igrac: repairText(j.igrac),
-      liga: j.category === "streetwear" ? "Streetwear" : repairText(j.liga)
+      liga: j.category === "streetwear" ? "Streetwear" : j.category === "paket" ? "Poklon paket" : repairText(j.liga)
     }));
 
   return NextResponse.json({ ok: true, results, collections });

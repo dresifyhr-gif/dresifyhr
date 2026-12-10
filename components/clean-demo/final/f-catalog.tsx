@@ -14,7 +14,7 @@ import { repairText } from "@/lib/utils";
 
 import { ImeCard, Overline } from "./ime-card";
 import { IME_BASE, imePrice } from "./ime-const";
-import { cardData, imeNames, isSoldOut, kidsOnly } from "./ime-lib";
+import { PAKET_BG, cardData, imeNames, isSoldOut, kidsOnly, paketCardData } from "./ime-lib";
 import { isReturning } from "./ime-transition";
 import { useEText } from "./e-i18n";
 
@@ -28,7 +28,7 @@ import { useEText } from "./e-i18n";
 /*  nudi loptu i kapu).                                                 */
 /* ------------------------------------------------------------------ */
 
-type Tab = "dresovi" | "trenirka" | "streetwear";
+type Tab = "dresovi" | "trenirka" | "streetwear" | "paketi";
 type Sort = "recommended" | "price-asc" | "price-desc" | "name";
 
 const SORTS: Sort[] = ["recommended", "price-asc", "price-desc", "name"];
@@ -61,15 +61,17 @@ const KID_SIZES = ["116", "128", "140", "152", "164", "176"];
 const PAGE = 24;
 const CLUB_LIMIT = 10;
 
-export function FCatalog({ dresovi, trenirke, streetwear }: { dresovi: Jersey[]; trenirke: Jersey[]; streetwear: Jersey[] }) {
+export function FCatalog({ dresovi, trenirke, streetwear, paketi = [] }: { dresovi: Jersey[]; trenirke: Jersey[]; streetwear: Jersey[]; paketi?: Jersey[] }) {
   const [tab, setTab] = useState<Tab>("dresovi");
   const t = useEText();
+  const hasPaketi = paketi.length > 0;
 
   useEffect(() => {
     const sync = () => {
       const h = window.location.hash;
       if (h === "#streetwear") setTab("streetwear");
       else if (h === "#trenirke") setTab("trenirka");
+      else if (h === "#paketi" && hasPaketi) setTab("paketi");
       else {
         if (h === "#dresovi") setTab("dresovi");
         return;
@@ -81,14 +83,15 @@ export function FCatalog({ dresovi, trenirke, streetwear }: { dresovi: Jersey[];
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
-  }, []);
+  }, [hasPaketi]);
 
   const options = [
     { key: "dresovi" as Tab, label: t.jerseys, count: dresovi.length },
     ...(trenirke.length ? [{ key: "trenirka" as Tab, label: t.tracksuits, count: trenirke.length }] : []),
     ...(streetwear.length ? [{ key: "streetwear" as Tab, label: "Streetwear", count: streetwear.length }] : []),
+    ...(paketi.length ? [{ key: "paketi" as Tab, label: t.giftSets, count: paketi.length }] : []),
   ];
-  const products = tab === "trenirka" ? trenirke : tab === "streetwear" ? streetwear : dresovi;
+  const products = tab === "trenirka" ? trenirke : tab === "streetwear" ? streetwear : tab === "paketi" ? paketi : dresovi;
 
   return (
     <div>
@@ -98,7 +101,7 @@ export function FCatalog({ dresovi, trenirke, streetwear }: { dresovi: Jersey[];
           <DSegmented label={t.catalog} options={options} value={tab} onChange={setTab} />
         </div>
       ) : null}
-      <FBrowser key={tab} products={products} withFilters={tab === "dresovi"} />
+      <FBrowser key={tab} tab={tab} products={products} withFilters={tab === "dresovi"} />
     </div>
   );
 }
@@ -111,7 +114,7 @@ type Filters = { leagues: string[]; clubs: string[]; sizes: string[] };
 const EMPTY: Filters = { leagues: [], clubs: [], sizes: [] };
 const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
-function FBrowser({ products, withFilters }: { products: Jersey[]; withFilters: boolean }) {
+function FBrowser({ tab, products, withFilters }: { tab: Tab; products: Jersey[]; withFilters: boolean }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("recommended");
   const [f, setF] = useState<Filters>(EMPTY);
@@ -125,7 +128,7 @@ function FBrowser({ products, withFilters }: { products: Jersey[]; withFilters: 
   }, [q, sort, f]);
 
   // Povratak iz dresa: ista lista, isti broj učitanih, isti položaj.
-  const lmId = `pocetna-${withFilters ? "dresovi" : products.length}`;
+  const lmId = `pocetna-${tab}`;
   const rememberList = useListMemory(
     lmId,
     () => ({ q, sort, f, shown }),
@@ -488,6 +491,8 @@ function Grid({ items, priority = false }: { items: Jersey[]; priority?: boolean
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 md:grid-cols-3 lg:gap-x-6 lg:gap-y-12">
       {items.map((p, i) => {
+        const pk = paketCardData(p);
+        if (pk) return <PaketCard key={p.slug} product={p} priority={priority && i < 4} />;
         const c = cardData(p);
         return c ? (
           <ImeCard key={p.slug} c={c} priority={priority && i < 4} sizes="(max-width: 767px) 50vw, (max-width: 1279px) 30vw, 340px" />
@@ -544,6 +549,42 @@ function PhotoCard({ product, priority }: { product: Jersey; priority: boolean }
           <div className="mt-1 flex items-baseline justify-between gap-3">
             <h3 className="e-display truncate pt-0.5 text-[22px] !leading-none text-white lg:text-[24px]">{n.title}</h3>
             <p className="shrink-0 text-[15px] tabular-nums text-white/85">{soldOut ? <span className="text-white/40">{t.soldOut}</span> : imePrice(product.price ?? 20)}</p>
+          </div>
+        </div>
+      </Link>
+    </article>
+  );
+}
+
+/* Poklon paket: vodoravna slika 3:2 na plohi #262626 (ista boja kao pozadina fotografije),
+   bez vješalice i obrisanog prezimena. Paket bez dresa nema veličine — nije "Rasprodano". */
+function PaketCard({ product, priority }: { product: Jersey; priority: boolean }) {
+  const d = paketCardData(product)!;
+  const t = useEText();
+  const label = d.kit ? t.giftSetKit : t.giftSet;
+  return (
+    <article className="ime-card group">
+      <Link href={`${IME_BASE}/dres/${product.slug}`} className="block outline-none focus-visible:ring-1 focus-visible:ring-white/60">
+        <div className="relative aspect-[3/2] overflow-hidden" style={{ background: PAKET_BG }}>
+          {d.img ? (
+            <Image
+              src={d.img}
+              alt={`${d.club} ${d.title} — ${label.toLowerCase()}`}
+              fill
+              priority={priority}
+              sizes="(max-width: 767px) 50vw, 340px"
+              className={`object-cover transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03] ${d.soldOut ? "opacity-40" : ""}`}
+            />
+          ) : null}
+        </div>
+        <div className="pt-3.5">
+          <p className="truncate text-[12.5px] text-white/45">
+            {label}
+            <span className="text-white/30"> · {d.club}</span>
+          </p>
+          <div className="mt-1 flex items-baseline justify-between gap-3">
+            <h3 className="e-display truncate pt-0.5 text-[22px] !leading-none text-white lg:text-[24px]">{d.title}</h3>
+            <p className="shrink-0 text-[15px] tabular-nums text-[#e8ff3c]">{d.soldOut ? <span className="text-white/40">{t.soldOut}</span> : imePrice(d.price)}</p>
           </div>
         </div>
       </Link>

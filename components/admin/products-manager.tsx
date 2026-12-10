@@ -8,6 +8,7 @@ import { ImageUploader } from "@/components/admin/image-uploader";
 import { adminPost } from "@/lib/admin-fetch";
 import { StockExcelBar } from "@/components/admin/stock-excel-bar";
 import { SITE_URL } from "@/lib/site";
+import { isSizelessPaket } from "@/lib/paket";
 
 
 
@@ -70,9 +71,9 @@ function stockInfo(p: Product): StockInfo {
   return { missing: order([...missing]), low: order(low), soldOutAll };
 }
 
-type Cat = "dres" | "komplet" | "trenirka" | "dugi-rukav" | "streetwear";
+type Cat = "dres" | "komplet" | "trenirka" | "dugi-rukav" | "streetwear" | "paket";
 function catOf(p: Product): Cat {
-  if (p.category === "streetwear" || p.category === "trenirka" || p.category === "dugi-rukav") return p.category;
+  if (p.category === "streetwear" || p.category === "trenirka" || p.category === "dugi-rukav" || p.category === "paket") return p.category;
   return p.liga === "Komplet" ? "komplet" : "dres";
 }
 const CAT_LABEL: Record<Cat, string> = {
@@ -80,7 +81,8 @@ const CAT_LABEL: Record<Cat, string> = {
   komplet: "🎁 Kompleti",
   trenirka: "🏃 Trenirke",
   "dugi-rukav": "🧥 Dugi rukav",
-  streetwear: "🔥 Streetwear"
+  streetwear: "🔥 Streetwear",
+  paket: "🎁 Paketi"
 };
 
 type Filter = "all" | "top" | "soldout" | "missing" | "low" | "hidden" | Cat;
@@ -256,7 +258,8 @@ function NabavaPanel({ products, onOpenImage }: { products: Product[]; onOpenIma
   }, [products, includeHidden, onlyMissing]);
   const total = rows.reduce((s, r) => s + r.preporuka, 0);
   const untracked = useMemo(
-    () => products.filter((p) => !p.hidden && Object.keys(p.sizeStock || {}).length === 0 && !(p.soldOutSizes || []).length && !p.outOfStock).length,
+    // Paket bez dresa nema veličina → nema što pratiti po veličini (ne broji se).
+    () => products.filter((p) => !p.hidden && !isSizelessPaket(p) && Object.keys(p.sizeStock || {}).length === 0 && !(p.soldOutSizes || []).length && !p.outOfStock).length,
     [products]
   );
 
@@ -358,7 +361,10 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
   const [sizeListEdit, setSizeListEdit] = useState<string[]>(p.sizeList && p.sizeList.length ? p.sizeList : []);
   const [newSize, setNewSize] = useState("");
   // Za "rasprodane veličine" i količine koristi urediva lista (pa rade i nove veličine).
-  const rowSizes = sizeListEdit.length ? sizeListEdit : sizes;
+  // Paket bez dresa nema veličina — bez popisa veličina i bez panela „📦 Veličine”
+  // (dodavanje veličine bi ga pretvorilo u proizvod s veličinama).
+  const sizeless = isSizelessPaket(p);
+  const rowSizes = sizeless ? [] : sizeListEdit.length ? sizeListEdit : sizes;
   const isStreetwear = p.category === "streetwear";
   const [price, setPrice] = useState(String(p.price));
   const [stock, setStock] = useState(p.stock == null ? "" : String(p.stock));
@@ -562,6 +568,9 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
       </div>
 
       {/* Rasprodane veličine */}
+      {sizeless ? (
+        <div className="mt-2.5 text-[11px] text-[var(--a-text-3)]">🎁 Poklon paket — bez veličine</div>
+      ) : (
       <div className="mt-2.5 flex flex-wrap items-center gap-1">
         <span className="mr-1 text-[11px] text-[var(--a-text-3)]">Rasprodane veličine:</span>
         {rowSizes.map((s) => {
@@ -578,6 +587,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
           );
         })}
       </div>
+      )}
 
       {/* Podnožje: proširi (slike/opis/količine) + Spremi — zalijepljeno na dno (jednaka visina) */}
       <div className="mt-auto flex flex-wrap items-center gap-x-1 gap-y-1.5 border-t border-[var(--a-line)] pt-3">
@@ -597,6 +607,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
           {showDesc ? "Sakrij opis" : "✏️ Uredi opis"}
           {p.description ? " (uređen)" : ""}
         </button>
+        {!sizeless && (
         <button
           type="button"
           onClick={() => setShowSizes((v) => !v)}
@@ -605,6 +616,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
           {showSizes ? "Sakrij veličine" : "📦 Veličine"}
           {hasSizeStock ? ` (${sizeStockTotal} kom)` : ""}
         </button>
+        )}
         {p.image && (
           <button
             type="button"
@@ -645,7 +657,7 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
         </div>
       )}
 
-      {showSizes && (
+      {showSizes && !sizeless && (
         <div className="mt-2 rounded-[12px] border border-[var(--a-line)] bg-[var(--a-surface-2)] p-2.5">
           <div className="flex flex-wrap items-end gap-2.5">
             {rowSizes.map((s) => (

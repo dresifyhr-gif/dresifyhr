@@ -37,6 +37,10 @@ export function productImageAlt(product: Jersey, altLabel?: string) {
   const label = altLabel ? repairText(altLabel) : "";
   const klubHead = fold(klub).split(/\s+/)[0] ?? "";
   if (label && klubHead && fold(label).includes(klubHead)) return label;
+  if (product.category === "paket") {
+    const base = [klub, igrac].filter(Boolean).join(" ");
+    return /paket/i.test(igrac) ? base : `${base} — poklon paket`;
+  }
   const word =
     product.category === "trenirka" ? "trenirka" : product.category === "streetwear" ? "streetwear komplet" : "nogometni dres";
   const contained = word === "trenirka" ? /trenirka/i.test(igrac) : /dres|komplet|trenirka/i.test(igrac);

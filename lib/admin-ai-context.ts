@@ -64,6 +64,6 @@ export async function buildBusinessContext(): Promise<string> {
     ``,
     `NISKA/NEMA ZALIHA (iz kataloga):\n${lowStock.slice(0, 15).join("\n") || "sve dostupno"}`,
     ``,
-    `Napomena o profitu: DRES prodaja 20 € / nabava 6 € → profit 14 €. KOMPLET (dres+kapa+lopta) prodaja 40 € / nabava 18 € → profit 22 €. Popusti smanjuju profit (računa se stvarna plaćena cijena − nabava). Svi profiti iznad su već točno izračunati.`
+    `Napomena o profitu: DRES prodaja 20 € / nabava 6 € → profit 14 €. KOMPLET (dres+kapa+lopta) prodaja 40 € / nabava 18 € → profit 22 €. POKLON PAKET bez dresa (lopta, figura, privjesci, sličice, kartice) prodaja 25 € / nabava 14 € → profit 11 €. POKLON PAKET s dresom (+ dječji dres i hlačice) prodaja 45 € / nabava 20 € → profit 25 €. Popusti smanjuju profit (računa se stvarna plaćena cijena − nabava). Svi profiti iznad su već točno izračunati.`
   ].join("\n");
 }

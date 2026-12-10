@@ -22,6 +22,7 @@ const HR = {
   railDrag: "Dresovi na šipki — povuci vodoravno, dodirni dres",
   carousel: "karusel",
   viewJersey: "Pogledaj dres",
+  viewTracksuit: "Pogledaj trenirku",
   codLine: "Plaćanje pouzećem · Dostava 2–5 dana",
   numberSr: (n: string | number) => `, broj ${n}`,
   kidsOnly: "Samo dječje",
@@ -92,6 +93,9 @@ const HR = {
   mixRow: "SLOŽI SVOJ MIX.",
   mixRowBody: "Dres + lopta i/ili kapa, klub po izboru. Jedno 30 €, oboje 40 €.",
   mixRowCta: "Složi",
+  giftSets: "Poklon paketi",
+  giftSet: "Poklon paket",
+  giftSetKit: "Paket + dres",
 };
 
 export type EText = typeof HR;
@@ -110,6 +114,7 @@ const EN: EText = {
   railDrag: "Jerseys on the rail — drag sideways, tap a jersey",
   carousel: "carousel",
   viewJersey: "View jersey",
+  viewTracksuit: "View tracksuit",
   codLine: "Cash on delivery · Delivery 2–5 days",
   numberSr: (n: string | number) => `, number ${n}`,
   kidsOnly: "Kids only",
@@ -178,6 +183,9 @@ const EN: EText = {
   mixRow: "BUILD YOUR MIX.",
   mixRowBody: "Jersey + ball and/or cap, club of your choice. One for 30 €, both for 40 €.",
   mixRowCta: "Build",
+  giftSets: "Gift sets",
+  giftSet: "Gift set",
+  giftSetKit: "Gift set + kit",
 };
 
 export function useEText(): EText {

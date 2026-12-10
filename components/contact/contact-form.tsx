@@ -15,7 +15,7 @@ import {
   HOME_DELIVERY_PRICE_EUR,
   JERSEY_PRICE_EUR
 } from "@/lib/site";
-import { createCartOrderSummary, formatEuroAmount, repairText } from "@/lib/utils";
+import { createCartOrderSummary, formatEuroAmount, paketLineText, repairText } from "@/lib/utils";
 import { fbTrack, readCookie } from "@/lib/fbpixel";
 import { computePromoDiscount, GIFT_STORAGE_KEY, type PromoCode } from "@/lib/promo";
 import type { FulfillmentType } from "@/lib/orders";
@@ -96,7 +96,11 @@ export function ContactForm() {
   const hasCartItems = items.length > 0;
   const autoDetails = createCartOrderSummary(items);
   const cartSummaryText = items
-    .map((item, i) => `${i + 1}. ${repairText(item.klub)} — ${repairText(item.igrac)}, ${item.size}, ${item.segmentLabel}`)
+    .map((item, i) => {
+      const paket = paketLineText(item); // poklon paket: "bez dresa" / "+ dječji dres i hlačice"
+      if (paket) return `${i + 1}. ${paket}`;
+      return `${i + 1}. ${repairText(item.klub)} — ${repairText(item.igrac)}, ${item.size}, ${item.segmentLabel}`;
+    })
     .join("\n");
 
   const [form, setForm] = useState<FormState>({
@@ -747,7 +751,7 @@ export function ContactForm() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-white">{repairText(item.klub)}</p>
                     <p className="mt-0.5 truncate text-xs text-white/45">
-                      {repairText(item.igrac)} · {item.size} · {item.segmentLabel}
+                      {[repairText(item.igrac), item.size, item.segmentLabel].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <span className="shrink-0 font-semibold text-white">{formatEuroAmount(item.price)}</span>

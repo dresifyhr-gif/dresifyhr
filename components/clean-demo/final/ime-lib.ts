@@ -1,8 +1,9 @@
 import { dTitle, dVariant } from "@/components/clean-demo/d/d-css";
 import { splitName } from "@/components/home/ormar/ormar-g-lib";
 import { displayIgrac } from "@/components/product/product-faq";
-import { getJerseySizeOptions, type Jersey } from "@/lib/data/jerseys";
+import { getJerseySizeOptions, isPurchasable, type Jersey } from "@/lib/data/jerseys";
 import { HANGER_IMAGES, type HangerImages } from "@/lib/data/ormar-hanger";
+import { PAKET_KIT_PRICE_EUR, PAKET_PRICE_EUR, isPaket, isPaketWithKit, isSizelessPaket } from "@/lib/paket";
 import { repairText } from "@/lib/utils";
 
 import type { ImeCardData } from "./ime-const";
@@ -68,6 +69,8 @@ export function usableHanger(slug: string): HangerImages | null {
 
 /** Dostupnost po segmentu (iste odluke kao stranica dresa). */
 function stock(p: Jersey) {
+  // paket bez dresa nema veličine — rasprodan samo ručno (isti uvjet kao kartica)
+  if (isSizelessPaket(p)) return { adults: 0, kids: 0, hasAdults: false, soldOut: !isPurchasable(p) };
   const o = getJerseySizeOptions(p);
   const avail = (a: string[], out: boolean) => (out ? [] : a.filter((s) => !o.soldOutSizes.includes(s)));
   const adults = avail(o.adults, o.adultsOutOfStock).length;
@@ -108,3 +111,42 @@ export function cardData(p: Jersey): ImeCardData | null {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/*  Poklon paket: NIJE na vješalici — jedna vodoravna slika 3:2 na      */
+/*  tamnoj plohi #262626 (product.images[0]). Kartice (katalog,         */
+/*  naslovnica, favoriti) crtaju vlastiti kadar 3:2 iz ovih podataka.   */
+/* ------------------------------------------------------------------ */
+
+export const PAKET_BG = "#262626";
+
+export type PaketCardData = {
+  slug: string;
+  img?: string;
+  /** "Messi" (dio naziva prije " — ") */
+  title: string;
+  club: string;
+  /** "Poklon paket" / "Paket + dres" (HR; za prikaz koristi kit + e-i18n) */
+  label: string;
+  /** paket s dječjim dresom i hlačicama */
+  kit: boolean;
+  price: number;
+  /** paket bez dresa nema veličine — rasprodan je samo ručno (isPurchasable) */
+  soldOut: boolean;
+};
+
+export function paketCardData(p: Jersey): PaketCardData | null {
+  if (!isPaket(p)) return null;
+  const kit = isPaketWithKit(p);
+  const club = repairText(p.klub);
+  const title = repairText(p.igrac).split(/\s+[—–-]\s+/)[0].trim() || club;
+  return {
+    slug: p.slug,
+    img: p.images?.[0]?.src || undefined,
+    title,
+    club,
+    label: kit ? "Paket + dres" : "Poklon paket",
+    kit,
+    price: p.price ?? (kit ? PAKET_KIT_PRICE_EUR : PAKET_PRICE_EUR),
+    soldOut: !isPurchasable(p),
+  };
+}

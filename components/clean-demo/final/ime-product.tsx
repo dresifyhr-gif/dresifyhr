@@ -12,12 +12,13 @@ import { publishSegment } from "@/components/product/hanger-segment";
 import { Stars } from "@/components/site/stars";
 import { useLanguage } from "@/contexts/language-context";
 import { fbTrack } from "@/lib/fbpixel";
-import { getJerseySizeOptions, getJerseyStock, getStockTone, type Jersey } from "@/lib/data/jerseys";
+import { getJerseySizeOptions, getJerseyStock, getStockTone, isPurchasable, type Jersey } from "@/lib/data/jerseys";
 import type { HangerImages } from "@/lib/data/ormar-hanger";
 import { MIX_ADDON_PRICE_EUR, MIX_CLUBS, MIX_FIGURES, addonCount, addonsText, isMixEligible, mixImage, type MixAddons, type MixKind } from "@/lib/mix";
 import { SHIPPING_PRICE_LABEL } from "@/lib/site";
 import { createWhatsAppUrl, repairText } from "@/lib/utils";
 import { productTypeWord } from "@/lib/product-type";
+import { PAKET_KIT_SEGMENT_LABEL, PAKET_SEGMENT_LABEL, isPaket, isPaketWithKit } from "@/lib/paket";
 import { displayIgracClient } from "@/components/site/jersey-visual";
 
 import { ImeCard, Overline } from "./ime-card";
@@ -68,6 +69,8 @@ type Props = {
   faq?: ReactNode;
   /** prava ruta: H1 nosi klub + vrstu (kao <title>), h2 "O proizvodu — {naziv}" */
   seo?: { typeWord: string; productName: string; hasName: boolean };
+  /** poklon paket: prekidač bez dresa / s dresom (sestrinski slug), samo kad postoje oba */
+  paketVariants?: { slug: string; label: string; price: number; current: boolean }[];
 };
 
 // stara 3D pozornica (three.js) samo na zahtjev: ?scena=3d — zaseban chunk, inače se ne učitava
@@ -167,17 +170,51 @@ function MixRow({ kind, title, value, clubs, onPick }: { kind: MixKind; title: s
 
 /* ---------------- stranica ---------------- */
 
-export function ImeProduct({ product, names, hanger, image, description, similar, breadcrumbs, after, faq, seo }: Props) {
+/* ---------------- kartica poklon paketa (3:2 slika na #262626, bez vješalice) ---------------- */
+
+function PaketCard({ c }: { c: ImeCardData }) {
+  return (
+    <article className="group">
+      <Link href={`/dres/${c.slug}`} className="block outline-none focus-visible:ring-1 focus-visible:ring-white/60">
+        <div className="relative aspect-[3/2] overflow-hidden rounded-[4px] bg-[#262626]">
+          <Image
+            src={c.img}
+            alt={`${c.title} — ${c.variant || "poklon paket"}`}
+            fill
+            sizes="(max-width: 1023px) 50vw, 25vw"
+            className="object-cover transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]"
+          />
+        </div>
+        <div className="pt-3.5">
+          <p className="truncate text-[12.5px] text-white/45">
+            {c.club}
+            {c.variant ? <span className="text-white/30"> · {c.variant}</span> : null}
+          </p>
+          <div className="mt-1 flex items-baseline justify-between gap-3">
+            <h3 className="ime-card-name e-display truncate pt-0.5 text-[22px] !leading-none text-white lg:text-[24px]">{c.title}</h3>
+            <p className="shrink-0 text-[15px] tabular-nums text-[#e8ff3c]">{imePrice(c.price)}</p>
+          </div>
+        </div>
+      </Link>
+    </article>
+  );
+}
+
+export function ImeProduct({ product, names, hanger, image, description, similar, breadcrumbs, after, faq, seo, paketVariants }: Props) {
   useArrival(product.slug);
   useBackTransition(product.slug);
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const en = locale === "en";
+  // Poklon paket: bez dresa = bez veličine; s dresom = samo dječje veličine dresa.
+  const paket = isPaket(product);
+  const paketKit = paket && isPaketWithKit(product);
   const T = useImeText();
   // H1 kao živa stranica (components/product/product-detail-panel.tsx), znak po znak.
   const h1 = useMemo(() => {
     const klub = repairText(product.klub);
     const name = displayIgracClient(product.klub, product.igrac);
     const typeWord = productTypeWord(product);
-    const type = (typeWord === "trenirka" ? /trenirka/i.test(name) : /dres|komplet|trenirka/i.test(name)) ? "" : typeWord;
+    const type = (typeWord === "trenirka" ? /trenirka/i.test(name) : /dres|komplet|trenirka|paket/i.test(name)) ? "" : typeWord;
     return { klub, name, type };
   }, [product]);
   // Meta Pixel ViewContent — isti događaj i parametri kao živi ProductDetailPanel.
@@ -221,11 +258,24 @@ export function ImeProduct({ product, names, hanger, image, description, similar
   const isOut = (s: string) => segOut || o.soldOutSizes.includes(s);
   const available = current.filter((s) => !isOut(s));
   const hasPicker = o.adults.length > 0 || o.kids.length > 0;
-  const allSoldOut = hasPicker && !defAdult && !defKid;
+  // paket bez dresa nema veličina → rasprodan samo ručno iz admina (isPurchasable)
+  const allSoldOut = hasPicker ? !defAdult && !defKid : paket && !isPurchasable(product);
   const needsSize = hasPicker && !size;
   const showSegment = o.hasAdults && o.hasKids;
   // Ista oznaka kao live ProductDetailPanel ("Trenirka" i u EN) — ide u cartSummary narudžbe.
-  const segmentLabel = isTrenirka ? "Trenirka" : product.category === "streetwear" ? "Streetwear" : segment === "adult" || isLong ? t.product.segmentAdult : t.product.segmentKid;
+  // Paket: oznaka ide u košaricu/narudžbu — bez dresa NE smije reći "Dres i hlačice".
+  const segmentLabel = paket
+    ? paketKit
+      ? PAKET_KIT_SEGMENT_LABEL
+      : PAKET_SEGMENT_LABEL
+    : isTrenirka
+      ? "Trenirka"
+      : product.category === "streetwear"
+        ? "Streetwear"
+        : segment === "adult" || isLong
+          ? t.product.segmentAdult
+          : t.product.segmentKid;
+  const noSizeText = paket ? (en ? "No size needed" : "Bez odabira veličine") : T.oneSize;
   const mixOk = isMixEligible(product) && !allSoldOut;
   const n = addonCount(addons);
   const base = product.price ?? 20;
@@ -309,7 +359,20 @@ export function ImeProduct({ product, names, hanger, image, description, similar
       {/* ---------------- hero ---------------- */}
       {/* računalo: ista širina i rubovi kao navigacija (max 1680, 40 px) — naslov, stupac i šipka poravnati s logom i ikonama */}
       <section className="relative overflow-x-clip lg:mx-auto lg:grid lg:h-[calc(100svh-68px)] lg:min-h-[660px] lg:max-w-[1680px] lg:grid-cols-[minmax(0,1fr)_minmax(400px,30vw)] min-[1680px]:grid-cols-[minmax(0,1fr)_504px]">
-        {hanger && !scena3d ? (
+        {paket && image ? (
+          /* poklon paket: vodoravna 3:2 fotografija na #262626 — ista boja okvira kao pozadina slike,
+             pa nema vidljivog ruba; mobitel točno 3:2, računalo cijeli stupac (object-contain) */
+          <div className="relative aspect-[3/2] w-full bg-[#262626] lg:aspect-auto lg:h-full">
+            <Image
+              src={image}
+              alt={`${names.title} — ${en ? "gift set" : "poklon paket"}${paketKit ? (en ? " with kids' jersey and shorts" : " s dječjim dresom i hlačicama") : ""}`}
+              fill
+              priority
+              sizes="(max-width: 1023px) 100vw, 70vw"
+              className="object-cover lg:object-contain"
+            />
+          </div>
+        ) : hanger && !scena3d ? (
           <div className="relative lg:h-full" style={{ backgroundImage: "radial-gradient(ellipse 60% 46% at 50% 50%, #1a1a1a 0%, #131313 52%, #0a0a0a 100%)" }}>
             <ImePhotoStage
               images={hanger}
@@ -411,6 +474,26 @@ export function ImeProduct({ product, names, hanger, image, description, similar
               </p>
             ) : null}
 
+            {paketVariants?.length ? (
+              <nav data-stg style={{ ["--i" as string]: 3 }} aria-label={en ? "Gift set version" : "Verzija paketa"} className="mt-4 flex gap-2 lg:mt-7">
+                {paketVariants.map((v) =>
+                  v.current ? (
+                    <span key={v.slug} aria-current="page" className="flex h-11 flex-1 items-center justify-center rounded-[6px] border border-[#e8ff3c] px-3 text-[14px] text-white">
+                      {v.label} <span className="ml-1.5 tabular-nums text-[#e8ff3c]">· {imePrice(v.price)}</span>
+                    </span>
+                  ) : (
+                    <Link
+                      key={v.slug}
+                      href={`/dres/${v.slug}`}
+                      className="flex h-11 flex-1 items-center justify-center rounded-[6px] border border-[#ffffff24] px-3 text-[14px] text-white/60 transition-colors hover:border-white/50 hover:text-white"
+                    >
+                      {v.label} <span className="ml-1.5 tabular-nums">· {imePrice(v.price)}</span>
+                    </Link>
+                  )
+                )}
+              </nav>
+            ) : null}
+
             {showSegment ? (
               <div data-stg style={{ ["--i" as string]: 3 }} role="radiogroup" aria-label={T.adultsOrKids} className="mt-4 flex gap-7 border-b border-[#ffffff14] lg:mt-7">
                 {(
@@ -442,14 +525,14 @@ export function ImeProduct({ product, names, hanger, image, description, similar
             ) : null}
 
             {current.length === 0 ? (
-              <p data-stg style={{ ["--i" as string]: 4 }} className="mt-7 text-[14px] text-white/55">{T.oneSize}</p>
+              <p data-stg style={{ ["--i" as string]: 4 }} className="mt-7 text-[14px] text-white/55">{noSizeText}</p>
             ) : (
               <div ref={sizesRef} data-stg style={{ ["--i" as string]: 4 }} className={`${showSegment ? "mt-3 lg:mt-5" : "mt-4 lg:mt-6"} scroll-mt-28`}>
                 <div className="flex items-center justify-between">
                   <p id="ime-size-label" className={`text-[13px] transition-colors duration-300 ${flash ? "text-white" : "text-white/50"}`}>
-                    {flash ? T.selectSize : T.size}
+                    {flash ? T.selectSize : paketKit ? (en ? "Jersey size (kids)" : "Veličina dresa (dječja)") : T.size}
                     {size ? <span className="text-white"> {size}</span> : null}
-                    <span className="text-white/30"> · {segmentLabel}</span>
+                    {paket ? null : <span className="text-white/30"> · {segmentLabel}</span>}
                   </p>
                   <button type="button" onClick={() => setGuide(true)} className="-mr-1 h-10 px-1 text-[13px] text-white/60 underline decoration-white/25 underline-offset-4 hover:text-white">
                     {T.sizeGuide}
@@ -494,7 +577,8 @@ export function ImeProduct({ product, names, hanger, image, description, similar
 
             <p data-stg style={{ ["--i" as string]: 6 }} className="mt-5 text-[13px] text-white/60">{T.codLine(SHIPPING_PRICE_LABEL)}</p>
             <p data-stg style={{ ["--i" as string]: 6 }} className="mt-1.5 text-[13px] text-white/40">
-              {T.exchangeLine}{" "}
+              {/* paket bez dresa nema veličine → nema ni zamjene veličine */}
+              {paket && !paketKit ? null : <>{T.exchangeLine}{" "}</>}
               <Link href="/dostava-i-povrat" className="underline decoration-white/25 underline-offset-4 hover:text-white">
                 {T.terms}
               </Link>
@@ -545,12 +629,10 @@ export function ImeProduct({ product, names, hanger, image, description, similar
           <section aria-labelledby="ime-similar" className="mt-16 border-t border-[#ffffff14] pt-10 lg:mt-20 lg:pt-14">
             <h2 id="ime-similar" className="text-[32px] text-white lg:text-[38px]">
               <span aria-hidden className="mb-3.5 block h-[2px] w-10 bg-[#e8ff3c]" />
-              {T.similar(isTrenirka ? "trenirka" : product.category === "streetwear" ? "streetwear" : "dres")}
+              {paket ? (en ? "More gift sets" : "Ostali poklon paketi") : T.similar(isTrenirka ? "trenirka" : product.category === "streetwear" ? "streetwear" : "dres")}
             </h2>
             <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
-              {similar.map((c) => (
-                <ImeCard key={c.slug} c={c} />
-              ))}
+              {similar.map((c) => (paket ? <PaketCard key={c.slug} c={c} /> : <ImeCard key={c.slug} c={c} />))}
             </div>
           </section>
         ) : null}
@@ -584,7 +666,7 @@ export function ImeProduct({ product, names, hanger, image, description, similar
                 ["Koliko košta dostava?", `${SHIPPING_PRICE_LABEL} po cijeloj Hrvatskoj. Registriranim kupcima dostava je besplatna za narudžbe od 60 €.`],
                 ["Što ako veličina ne odgovara?", "Mijenjamo je za drugu veličinu: javi nam se unutar 14 dana od primitka paketa. Dres mora biti nenošen i neoštećen. Moguća je samo zamjena veličine."],
                 ["Šaljete li izvan Hrvatske?", "Ne — dostava je samo unutar Hrvatske."],
-              ].map(([q, a]) => (
+              ].filter(([q]) => !(paket && !paketKit && q.startsWith("Što ako veličina"))).map(([q, a]) => (
                 <details key={q} className="group border-t border-[#ffffff14]">
                   <summary className="flex h-14 cursor-pointer list-none items-center justify-between text-[15px] text-white/85 hover:text-white [&::-webkit-details-marker]:hidden">
                     {q}
@@ -619,7 +701,7 @@ export function ImeProduct({ product, names, hanger, image, description, similar
                     ? range
                       ? `${showSegment ? `${segment === "kid" ? T.kids : T.adults} · ` : ""}${range}`
                       : T.soldOut
-                    : T.oneSize}
+                    : noSizeText}
             </p>
           </div>
           {buy("px-6")}

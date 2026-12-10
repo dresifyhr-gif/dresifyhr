@@ -37,6 +37,9 @@ export const COST_LOPTA_EUR = 5;
 export const COST_KAPA_EUR = 5;
 // Figura igrača u kutiji / pehar (prodaja +10 € kao dodatak) — nabava 4 € (Igor 28.11.).
 export const COST_FIGURA_EUR = 4;
+// Poklon paket (set igračaka: lopta, figura, privjesci, sličice) — nabava 14 € (Igor 9.12.).
+// Paket s dresom = COST_PAKET_EUR + nabava dječjeg dresa (costDres).
+export const COST_PAKET_EUR = 14;
 
 export const META_PIXEL_ID = "1621563625577336";
 export const HOME_DELIVERY_PRICE_EUR = 6;

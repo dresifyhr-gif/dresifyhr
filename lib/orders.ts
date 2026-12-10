@@ -1,5 +1,6 @@
 import { FREE_SHIPPING_THRESHOLD_EUR, SHIPPING_PRICE_EUR } from "@/lib/site";
 import { cleanAddons, type MixAddons } from "@/lib/mix";
+import { isPaketKitSlug, isPaketSlug } from "@/lib/paket";
 
 export type FulfillmentType = "delivery";
 export type ContactChannelType = "web" | "whatsapp" | "instagram";
@@ -153,7 +154,8 @@ export function parseOrderPayload(body: unknown): { payload?: OrderPayload; erro
   // narudžba bez nje jer gumb "Dodaj u košaricu" nije provjeravao odabir na
   // proizvodu kojem su sve veličine rasprodane. Svi proizvodi u katalogu imaju
   // veličine, pa je ovo sigurno; artikli bez sluga su ručne/uvezene narudžbe.
-  const missingSize = (payload.items ?? []).filter((it) => it.slug && !it.size);
+  // Iznimka: poklon paket BEZ dresa nema veličinu.
+  const missingSize = (payload.items ?? []).filter((it) => it.slug && !it.size && !(isPaketSlug(it.slug) && !isPaketKitSlug(it.slug)));
   if (missingSize.length) {
     errors.push(
       `Odaberi veličinu za: ${missingSize.map((it) => `${it.klub} ${it.igrac}`.trim()).join(", ")}.`

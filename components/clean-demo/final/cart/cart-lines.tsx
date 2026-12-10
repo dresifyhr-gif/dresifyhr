@@ -6,6 +6,7 @@ import { Banknote, Minus, Plus, Trash2 } from "lucide-react";
 
 import { useCart, type CartItem } from "@/components/providers/cart-provider";
 import { CartThumb, eurNb, groupCartLines, type CartLine } from "@/components/site/cart-ui";
+import { isPaket, isPaketWithKit } from "@/lib/paket";
 import { MIX_KINDS, mixImage, mixLabel, stripAddonText, type MixKind } from "@/lib/mix";
 import { cn, repairText } from "@/lib/utils";
 
@@ -33,6 +34,8 @@ function printOf(igrac: string) {
 
 /** Vrsta stavke bez zapisa dodataka (dodaci se prikazuju sličicama). */
 function typeOf(item: CartItem, T: CartText) {
+  // poklon paket (po slugu radi i bez kategorije) — nikad "Dres i hlačice" za paket bez dresa
+  if (isPaket(item)) return isPaketWithKit(item) ? T.paketKit : T.paket;
   if (item.category === "streetwear") return "Streetwear";
   if (item.category === "trenirka") return T.tracksuit;
   return T.seg(repairText(stripAddonText(item.segmentLabel)).trim()) || (item.segment === "kid" ? T.kid : T.adult);
@@ -151,7 +154,13 @@ export function CartLineRow({
           <div className="flex gap-1.5">
             <dt className="sr-only">{T.kind}</dt>
             <dd className="truncate">
-              {typeOf(item, T)} <span className="text-white/30">·</span> <span className="font-semibold text-white/90">{item.size}</span>
+              {typeOf(item, T)}
+              {item.size ? (
+                <>
+                  {" "}
+                  <span className="text-white/30">·</span> <span className="font-semibold text-white/90">{item.size}</span>
+                </>
+              ) : null}
             </dd>
           </div>
           {print ? (

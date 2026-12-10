@@ -47,6 +47,8 @@ function imageOf(p: Jersey): string | null {
 }
 
 // Svi vidljivi proizvodi (katalog + custom dresovi, streetwear, trenirke), svježe iz baze.
+// Poklon paket bez dresa ostaje u popisu namjerno (sizes = []): treba ga ručni unos
+// narudžbe (orders/catalog); u Excelu je to red bez veličina, a uvoz ga ne dira.
 export async function loadStockRows(): Promise<StockRow[]> {
   const customRows = (await prisma.customProduct.findMany({ where: { hidden: false }, orderBy: { createdAt: "desc" } })) as unknown as CustomRow[];
   const customSlugs = new Set(customRows.map((c) => c.slug));

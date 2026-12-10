@@ -21,7 +21,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 
 import { ImeCard, Overline } from "@/components/clean-demo/final/ime-card";
 import { IME_BASE, IME_CSS, imePrice } from "@/components/clean-demo/final/ime-const";
-import { cardData, imeNames, isSoldOut as imeSoldOut, kidsOnly } from "@/components/clean-demo/final/ime-lib";
+import { PAKET_BG, cardData, imeNames, isSoldOut as imeSoldOut, kidsOnly, paketCardData } from "@/components/clean-demo/final/ime-lib";
 import { useEText } from "@/components/clean-demo/final/e-i18n";
 import type { MixVariant } from "@/components/site/mix-promo-card";
 import { useLanguage } from "@/contexts/language-context";
@@ -30,6 +30,7 @@ import {
   FLAGSHIP_SLUG,
   PLAYER_FILTER_OPTIONS,
   getJerseySizeOptions,
+  isPurchasable,
   matchesPlayerFilter,
   normalizeText,
   productSupportsSize,
@@ -55,6 +56,8 @@ type CatalogBrowserProps = {
 
 // Rasprodano = nijedna veličina nije dostupna (isto pravilo kao stari katalog).
 function isSoldOut(product: Jersey) {
+  // poklon paket bez dresa nema veličina — ne smije ispasti "rasprodan"
+  if (product.category === "paket") return !isPurchasable(product);
   const o = getJerseySizeOptions(product);
   const anyAdult = !o.adultsOutOfStock && o.adults.some((s) => !o.soldOutSizes.includes(s));
   const anyKid = !o.kidsOutOfStock && o.kids.some((s) => !o.soldOutSizes.includes(s));
@@ -345,6 +348,8 @@ export function CatalogBrowser({
         </Group>
       ) : null}
 
+      {/* apparel bez slovnih veličina (npr. poklon paketi: bez veličine / samo dječje) → bez filtera veličine */}
+      {apparel && apparelSizes.length === 0 ? null : (
       <Group title={t.catalog.size}>
         {apparel ? (
           <SizeLine sizes={apparelSizes} selected={selectedSizes} onToggle={(s) => setSelectedSizes((c) => toggleValue(c, s))} />
@@ -355,6 +360,7 @@ export function CatalogBrowser({
           </>
         )}
       </Group>
+      )}
 
       {apparel ? null : (
         <Group title={en ? "Style" : "Stil"}>
@@ -530,6 +536,7 @@ export function CatalogBrowser({
 /** Kartica "ime" s naslovnice; proizvodi bez slike na vješalici (kompleti — složena slika,
  *  streetwear — izrez) dobiju isti kadar, natpis i cijenu, samo bez šipke. */
 function ListingCard({ product, priority }: { product: Jersey; priority: boolean }) {
+  if (product.category === "paket") return <PaketCard product={product} priority={priority} />;
   const c = cardData(product);
   if (c) return <ImeCard c={c} priority={priority} sizes="(max-width: 767px) 50vw, (max-width: 1279px) 30vw, 300px" />;
   return <PhotoCard product={product} priority={priority} />;
@@ -582,6 +589,43 @@ function PhotoCard({ product, priority }: { product: Jersey; priority: boolean }
           <div className="mt-1 flex items-baseline justify-between gap-3">
             <h3 className="ime-card-name e-display truncate pt-0.5 text-[22px] !leading-none text-white lg:text-[24px]">{nm.title}</h3>
             <p className="shrink-0 text-[15px] tabular-nums text-[#e8ff3c]">{soldOut ? <span className="text-white/40">{e.soldOut}</span> : imePrice(product.price ?? 20)}</p>
+          </div>
+        </div>
+      </Link>
+    </article>
+  );
+}
+
+/* Poklon paket: vodoravna slika 3:2 na plohi #262626 (boja pozadine fotografije), bez vješalice
+   i obrisanog prezimena. Paket bez dresa nema veličine — rasprodan samo ručno (isPurchasable). */
+function PaketCard({ product, priority }: { product: Jersey; priority: boolean }) {
+  const e = useEText();
+  const d = paketCardData(product);
+  if (!d) return null;
+  const label = d.kit ? e.giftSetKit : e.giftSet;
+  return (
+    <article className="ime-card group">
+      <Link href={`${IME_BASE}/dres/${product.slug}`} className="block outline-none focus-visible:ring-1 focus-visible:ring-white/60">
+        <div className="relative aspect-[3/2] overflow-hidden" style={{ background: PAKET_BG }}>
+          {d.img ? (
+            <Image
+              src={d.img}
+              alt={`${d.club} ${d.title} — ${label.toLowerCase()}`}
+              fill
+              priority={priority}
+              sizes="(max-width: 767px) 50vw, 300px"
+              className={`object-cover transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03] ${d.soldOut ? "opacity-40" : ""}`}
+            />
+          ) : null}
+        </div>
+        <div className="pt-3.5">
+          <p className="truncate text-[12.5px] text-white/45">
+            {label}
+            <span className="text-white/30"> · {d.club}</span>
+          </p>
+          <div className="mt-1 flex items-baseline justify-between gap-3">
+            <h3 className="ime-card-name e-display truncate pt-0.5 text-[22px] !leading-none text-white lg:text-[24px]">{d.title}</h3>
+            <p className="shrink-0 text-[15px] tabular-nums text-[#e8ff3c]">{d.soldOut ? <span className="text-white/40">{e.soldOut}</span> : imePrice(d.price)}</p>
           </div>
         </div>
       </Link>

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { bustCache } from "@/lib/cache-tags";
+import { isPaketKitSlug, isPaketSlug } from "@/lib/paket";
 import { prisma } from "@/lib/prisma";
 
 // Auto-smanjivanje zalihe po veličini nakon narudžbe — SAMO za veličine koje
@@ -49,6 +50,24 @@ async function adjustSizeStock(items: OrderedItem[] | undefined | null, sign: 1 
     const slug = (it.slug || "").trim();
     const size = (it.size || "").trim();
     const qty = Math.max(1, it.quantity || 1);
+
+    // Poklon paket bez dresa nema veličine — zaliha je ukupni CustomProduct.stock
+    // (samo ako je upisan broj; null = nepoznato → ne izmišlja zalihu).
+    if (slug && !size && isPaketSlug(slug) && !isPaketKitSlug(slug)) {
+      try {
+        const custom = await prisma.customProduct.findUnique({ where: { slug }, select: { stock: true } });
+        const stock = custom?.stock;
+        if (typeof stock === "number" && (sign > 0 || stock > 0)) {
+          await prisma.customProduct.update({ where: { slug }, data: { stock: Math.max(0, stock + sign * qty) } });
+          changed = true;
+          done[idx] = true;
+        }
+      } catch (e) {
+        console.error(`[stock] ${sign < 0 ? "decrement" : "increment"} failed`, slug, "(paket)", e);
+      }
+      continue;
+    }
+
     if (!slug || !size) continue;
 
     try {

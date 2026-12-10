@@ -2,10 +2,13 @@
 // feedovi). Prije je "nogometni dres" bio tvrdo upisan u schemu i za komplete,
 // trenirke i streetwear.
 
-type ProductKind = { category?: string; liga?: string };
+import { isPaketWithKit } from "@/lib/paket";
+
+type ProductKind = { category?: string; liga?: string; slug?: string };
 
 // Kratka riječ: "dres", "komplet", "trenirka"…
 export function productTypeWord(p: ProductKind): string {
+  if (p.category === "paket") return "poklon paket";
   if (p.category === "streetwear") return "streetwear komplet";
   // Trenirka prije Kompleta (kao u productTypeDescription/Category): neke trenirke
   // iz admina imaju liga "Komplet" (npr. argentina-messi-nr10).
@@ -17,6 +20,7 @@ export function productTypeWord(p: ProductKind): string {
 
 // Duži opis za meta description / schema description.
 export function productTypeDescription(p: ProductKind): string {
+  if (p.category === "paket") return isPaketWithKit(p) ? "poklon paket (set igračaka + dječji dres i hlačice)" : "poklon paket (lopta, figura, privjesci i sličice)";
   if (p.category === "streetwear") return "streetwear komplet";
   if (p.category === "trenirka") return "trenirka (jakna + hlače)";
   if (p.liga === "Komplet") return "komplet (dres, hlačice, lopta i kapa)";
@@ -26,6 +30,7 @@ export function productTypeDescription(p: ProductKind): string {
 
 // Kategorija za schema.org Product.category.
 export function productTypeCategory(p: ProductKind): string {
+  if (p.category === "paket") return "Poklon paketi";
   if (p.category === "streetwear") return "Streetwear";
   // Trenirka prije Kompleta, isto kao productTypeDescription: neke trenirke iz
   // admina imaju liga "Komplet" (npr. argentina-messi-nr10), a schema description

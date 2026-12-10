@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 
 import { FavoritesPage } from "@/components/site/favorites-page";
 import { jerseys, type Jersey } from "@/lib/data/jerseys";
-import { forCards, getCatalogProducts, getStreetwearProducts, getTrenirkaProducts } from "@/lib/data/product-overrides";
+import { forCards, getCatalogProducts, getPaketProducts, getStreetwearProducts, getTrenirkaProducts } from "@/lib/data/product-overrides";
 import { prisma } from "@/lib/prisma";
 import { buildMetadata } from "@/lib/seo";
 
@@ -23,9 +23,9 @@ export default async function FavoritiRoute() {
   if (!userId) {
     // Gost: favoriti su na uređaju — pošalji katalog, klijent filtrira po srcima.
     try {
-      const [catalog, streetwear, trenirke] = await Promise.all([getCatalogProducts(jerseys), getStreetwearProducts(), getTrenirkaProducts()]);
+      const [catalog, streetwear, trenirke, paketi] = await Promise.all([getCatalogProducts(jerseys), getStreetwearProducts(), getTrenirkaProducts(), getPaketProducts()]);
       const seen = new Set<string>();
-      products = forCards([...catalog, ...streetwear, ...trenirke].filter((j) => (seen.has(j.slug) ? false : (seen.add(j.slug), true))));
+      products = forCards([...catalog, ...streetwear, ...trenirke, ...paketi].filter((j) => (seen.has(j.slug) ? false : (seen.add(j.slug), true))));
     } catch (error) {
       console.error("[favoriti] katalog nije uspio", error);
     }
@@ -38,13 +38,14 @@ export default async function FavoritiRoute() {
       });
       if (rows.length) {
         // Katalog dolazi iz istih keširanih izvora kao /dresovi, /streetwear i /trenirke.
-        const [catalog, streetwear, trenirke] = await Promise.all([
+        const [catalog, streetwear, trenirke, paketi] = await Promise.all([
           getCatalogProducts(jerseys),
           getStreetwearProducts(),
-          getTrenirkaProducts()
+          getTrenirkaProducts(),
+          getPaketProducts()
         ]);
         const bySlug = new Map<string, Jersey>();
-        for (const j of [...catalog, ...streetwear, ...trenirke]) if (!bySlug.has(j.slug)) bySlug.set(j.slug, j);
+        for (const j of [...catalog, ...streetwear, ...trenirke, ...paketi]) if (!bySlug.has(j.slug)) bySlug.set(j.slug, j);
         products = forCards(rows.map((r) => bySlug.get(r.slug)).filter((j): j is Jersey => Boolean(j)));
       }
     } catch (error) {

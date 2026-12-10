@@ -5,7 +5,9 @@ import { revalidateTag } from "next/cache";
 import { isAdmin, isActiveAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { jerseys, adultSizes, kidSizes, streetwearSizes, getJerseyDescription, getJerseySizeOptions } from "@/lib/data/jerseys";
-import { JERSEY_PRICE_EUR } from "@/lib/site";
+import { COST_DRES_EUR, COST_PAKET_EUR, JERSEY_PRICE_EUR } from "@/lib/site";
+import { getSettingsFresh } from "@/lib/settings";
+import { isPaketKitSlug, isPaketSlug } from "@/lib/paket";
 import { customToJersey, type CustomRow } from "@/lib/data/product-overrides";
 import { getJerseyGallery } from "@/lib/data/jersey-media";
 import { HANGER_IMAGES } from "@/lib/data/ormar-hanger";
@@ -157,6 +159,9 @@ export async function GET() {
     };
   });
 
+  // Nabava dječjeg dresa za paket s dresom: iz Postavki (kao obračun), samo ako takav paket postoji.
+  const costDres = customRows.some((c) => isPaketKitSlug(c.slug)) ? (await getSettingsFresh()).costDres : COST_DRES_EUR;
+
   // Custom proizvodi (dresovi + streetwear iz admina) — iste kontrole kao dresovi.
   const customProducts = customRows.map((c) => {
     const jersey = customToJersey(c);
@@ -164,7 +169,11 @@ export async function GET() {
     const s = soldMap.get(c.slug);
     const sold = s?._count ?? 0;
     const revenue = s?._sum.unitPrice ?? 0;
-    const cost = (streetwear || c.liga === "Komplet" ? 18 : 6) * sold;
+    // Poklon paket: bez dresa 14 €, s dresom 14 € + nabava dječjeg dresa (costDres) — po slugu.
+    const unitCost = isPaketKitSlug(c.slug) ? COST_PAKET_EUR + costDres
+      : isPaketSlug(c.slug) ? COST_PAKET_EUR
+      : streetwear || c.liga === "Komplet" ? 18 : 6;
+    const cost = unitCost * sold;
     const returns = returnMap.get(c.slug) ?? 0;
 
     return {

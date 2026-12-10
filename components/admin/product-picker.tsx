@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { isSizelessPaket } from "@/lib/paket";
+
 // Ručni unos narudžbe u adminu (Igor 1.12.): dok se tipka "real mba…", predlaže dres sa
 // slikom i zalihom po veličini. Odabrani proizvod veže stavku na slug → server skida
 // zalihu, a otkaz/povrat je vraća. Slobodan tekst i dalje radi (samo bez veze na zalihu).
@@ -127,7 +129,7 @@ function fuzzyHit(token: string, words: string[]): boolean {
 }
 
 function haystack(p: CatalogProduct) {
-  const cat = p.category === "trenirka" ? "trenirka komplet" : p.category === "streetwear" ? "streetwear set" : p.category === "dugi-rukav" ? "dugi rukav" : "dres";
+  const cat = p.category === "trenirka" ? "trenirka komplet" : p.category === "streetwear" ? "streetwear set" : p.category === "dugi-rukav" ? "dugi rukav" : p.category === "paket" ? "poklon paket" : "dres";
   return norm(`${p.klub} ${p.igrac} ${p.liga} ${cat} ${p.slug.replace(/-/g, " ")}`);
 }
 
@@ -316,7 +318,7 @@ export function ProductPicker({ value, onChange, inputClass, setPrice = true }: 
             <input value={value.size} onChange={(e) => onChange({ size: e.target.value })} placeholder="Vel." className={`w-16 ${inputClass}`} />
           </div>
         )}
-        {product && !value.size ? <div className="mt-1 text-[11px] font-semibold text-[var(--a-warn,#b45309)]">Odaberi veličinu</div> : null}
+        {product && !value.size && !isSizelessPaket(product) ? <div className="mt-1 text-[11px] font-semibold text-[var(--a-warn,#b45309)]">Odaberi veličinu</div> : null}
         {product && value.size ? (
           <div className={`mt-1 text-[11px] ${sizeIsOut ? "font-semibold text-[var(--a-bad)]" : "text-[var(--a-text-3)]"}`}>
             {sizeIsOut
@@ -375,7 +377,7 @@ export function ProductPicker({ value, onChange, inputClass, setPrice = true }: 
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-semibold text-[var(--a-text)]">{p.klub} <span className="font-normal">{p.igrac}</span></span>
                   <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-[var(--a-text-3)]">
-                    {p.category === "trenirka" ? "Trenirka" : p.category === "streetwear" ? "Streetwear" : "Dres"} · {p.price} € · <StockBadge p={p} />
+                    {p.category === "trenirka" ? "Trenirka" : p.category === "streetwear" ? "Streetwear" : p.category === "paket" ? "Paket" : "Dres"} · {p.price} € · <StockBadge p={p} />
                     {!exact ? <span className="italic">sličan upis?</span> : null}
                   </span>
                 </span>

@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 
 import { adultSizes, getJerseySizeOptions, kidSizes, streetwearSizes, type Jersey } from "@/lib/data/jerseys";
+import { PAKET_CONTENTS, isPaketWithKit } from "@/lib/paket";
 import { repairText } from "@/lib/utils";
 
 // Popis veličina kao raspon ("104–176") kad je neprekinuti dio kanonskog popisa,
@@ -97,7 +98,57 @@ export function ProductFaq({ product, locale = "hr" }: { product: Jersey; locale
 
   const heading = en ? "Frequently asked questions" : "Česta pitanja";
 
-  const items = en
+  // Poklon paket: set igračaka — bez tvrdnji o ušivenom imenu; "bez dresa" nema veličinu,
+  // "s dresom" ima samo dječje veličine dresa (iz istog popisa kao izbornik).
+  const isPaketProduct = product.category === "paket";
+  const paketKit = isPaketProduct && isPaketWithKit(product);
+  // "Messi — poklon paket" → "Messi"
+  const paketPlayer = (igrac.split(/\s+[—–-]\s+/)[0] || klub).trim();
+  const paketItems = en
+    ? [
+        {
+          q: `What is in the ${paketPlayer} gift set?`,
+          a: `A ball with the player, a boxed player figure, keyrings, sticker packs, trading card boxes and a surprise ball.${paketKit ? " This version also includes the player's kids' jersey and shorts." : ""}`
+        },
+        {
+          q: paketKit ? "Which jersey sizes are available?" : "Do I need to pick a size?",
+          a: paketKit
+            ? `The jersey and shorts come in kids' sizes ${kids || "104–176"}; sizes currently in stock are shown above.`
+            : "No. This version has no jersey, so there is no size to choose — just add it to the cart."
+        },
+        {
+          q: "How much is shipping and how long does it take?",
+          a: "Shipping is €7.00 across Croatia (free for orders from €60), dispatched in 2–5 business days via GLS."
+        },
+        {
+          q: "How do I pay?",
+          a: "Payment is cash on delivery when you receive the parcel — nothing is paid upfront."
+        }
+      ]
+    : [
+        {
+          q: `Što je u poklon paketu ${paketPlayer}?`,
+          a: `U setu su ${PAKET_CONTENTS}.${paketKit ? " Ova verzija uključuje i dječji dres i hlačice tog igrača." : ""}`
+        },
+        {
+          q: paketKit ? "Koje veličine dresa su dostupne?" : "Trebam li birati veličinu?",
+          a: paketKit
+            ? `Dres i hlačice dolaze u dječjim veličinama ${kids || "104–176"}; trenutno dostupne veličine vidiš iznad. Ako veličina ne odgovara, javi nam se na WhatsApp i dogovorimo zamjenu.`
+            : "Ne. Ova verzija je bez dresa, pa nema odabira veličine — samo dodaj paket u košaricu."
+        },
+        {
+          q: "Koliko košta dostava i koliko traje?",
+          a: "Dostava je 7,00 € po cijeloj Hrvatskoj (besplatna za registrirane kupce na narudžbe od 60 €), uz isporuku 2–5 radnih dana putem GLS."
+        },
+        {
+          q: "Kako plaćam poklon paket?",
+          a: "Plaćaš pouzećem (gotovinom) pri preuzimanju paketa od dostavljača — ništa ne plaćaš unaprijed."
+        }
+      ];
+
+  const items = isPaketProduct
+    ? paketItems
+    : en
     ? [
         {
           q: `What sizes does the ${name} come in?`,

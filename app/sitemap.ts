@@ -47,7 +47,7 @@ function newestLastMod(products: Jersey[], lastMod: Map<string, Date>): Date | u
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Statične stranice namjerno BEZ lastmod — nemamo točan datum promjene, a
   // izmišljeni ("danas") Google nauči ignorirati.
-  const staticRoutes = ["", "/dresovi", "/slozi-mix", "/streetwear", "/trenirke", "/kontakt", "/blog", "/o-nama", "/dostava-i-povrat", "/pravila-privatnosti", "/igre", "/igra", "/kviz", "/pehar", "/zongliranje"];
+  const staticRoutes = ["", "/dresovi", "/slozi-mix", "/streetwear", "/trenirke", "/paketi", "/kontakt", "/blog", "/o-nama", "/dostava-i-povrat", "/pravila-privatnosti", "/igre", "/igra", "/kviz", "/pehar", "/zongliranje"];
   const { customSlugs, lastMod } = await sitemapProductData();
   const landing = (collections: { path: string; products: Jersey[] }[]) =>
     collections.map((collection) => ({ path: collection.path, lastModified: newestLastMod(collection.products, lastMod) }));

@@ -12,8 +12,10 @@ import { useHangerCardVariant, useHangerCards } from "@/components/providers/han
 import { hangerImage, prefetchHanger3D } from "@/components/product/hanger-preload";
 import { firstHangerSrc, intentAllowed, observeCardForPrefetch, queueViewportPrefetch } from "@/components/site/hanger-prefetch";
 import { useWishlist } from "@/components/providers/wishlist-provider";
-import { type Jersey, getJerseyStock, getStockTone, getJerseySizeOptions } from "@/lib/data/jerseys";
+import { type Jersey, getJerseyStock, getStockTone, getJerseySizeOptions, isPurchasable } from "@/lib/data/jerseys";
+import { PAKET_KIT_SEGMENT_LABEL, PAKET_SEGMENT_LABEL, isPaket, isPaketWithKit, isSizelessPaket } from "@/lib/paket";
 import { getJerseyGallery } from "@/lib/data/jersey-media";
+import { useEText } from "@/components/clean-demo/final/e-i18n";
 import { hangerThumbSrc } from "@/lib/hanger-thumb";
 import { formatPrice, repairText } from "@/lib/utils";
 import { IconButton, Segmented, Sheet, SizeTile, eur } from "@/components/ui/premium";
@@ -54,6 +56,7 @@ function sitsOnLightSurface(el: HTMLElement | null) {
 }
 
 export function ProductCard({ product, priority = false, theme = "jersey" }: { product: Jersey; priority?: boolean; theme?: Theme }) {
+  const et = useEText();
   const sw = theme === "streetwear"; // narančasti akcent
   const tr = theme === "trenirka"; // tirkizni akcent
   const themed = sw || tr;
@@ -96,8 +99,11 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
   // u izgledu "ime" idu na vješalicu kao ostale trenirke.
   const ime = useHangerCardVariant() === "ime" && Boolean(hangerCards);
   const kompletSet = product.liga === "Komplet" && product.category !== "trenirka";
-  const hangerImages = product.liga !== "Komplet" || (ime && !kompletSet) ? hangerCards?.get(product.slug) : undefined;
-  const HangerArt = hangerImages || (ime && !kompletSet) ? hangerCards?.Art : undefined;
+  // Poklon paket: nikad vješalica — jedna vodoravna slika 3:2 na plohi #262626.
+  const paket = isPaket(product);
+  const sizeless = isSizelessPaket(product);
+  const hangerImages = !paket && (product.liga !== "Komplet" || (ime && !kompletSet)) ? hangerCards?.get(product.slug) : undefined;
+  const HangerArt = !paket && (hangerImages || (ime && !kompletSet)) ? hangerCards?.Art : undefined;
   const onHanger = Boolean(HangerArt);
   // 3D vješalica stranice proizvoda: prva slika u red kad je kartica u kadru (niski prioritet,
   // ograničeno), chunk + slika odmah na namjeru (hover mišem / dodir).
@@ -124,7 +130,9 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
   const metaMain = generic ? (product.category === "trenirka" ? "Trenirka" : name.title || club) : club;
   const isKomplet = product.liga === "Komplet";
   // Kompleti: "komplet (dres + hlačice + lopta + kapa)" → "komplet" (sadržaj već piše na plakatu).
-  const variant = isKomplet ? name.variant.replace(/\s*\([^)]*\)/g, "").trim() : name.variant;
+  const variant = paket
+    ? isPaketWithKit(product) ? et.giftSetKit : et.giftSet
+    : isKomplet ? name.variant.replace(/\s*\([^)]*\)/g, "").trim() : name.variant;
 
   // Najviše JEDNA oznaka po kartici.
   const badge: { label: string; promo: boolean } | null =
@@ -142,7 +150,8 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
   const defaultSegment: "adult" | "kid" =
     sizeOptions.hasAdults && availAdult ? "adult" : availKid ? "kid" : sizeOptions.hasAdults ? "adult" : "kid";
   // Rasprodano tek kad nijedna veličina nije dostupna (isto pravilo kao filter po veličini).
-  const soldOut = !availAdult && !availKid;
+  // Paket bez dresa nema veličine — rasprodan je samo ručno (isPurchasable).
+  const soldOut = sizeless ? !isPurchasable(product) : !availAdult && !availKid;
 
   const [hovered, setHovered] = useState(false); // traka na računalu (miš)
   const [sheetOpen, setSheetOpen] = useState(false); // donji list na mobitelu
@@ -156,7 +165,7 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
 
   const currentSizes = segment === "adult" ? sizeOptions.adults : sizeOptions.kids;
   const segmentOut = segment === "adult" ? sizeOptions.adultsOutOfStock : sizeOptions.kidsOutOfStock;
-  const segmentLabel = product.category === "trenirka" ? "Trenirka" : product.category === "streetwear" ? "Streetwear" : segment === "adult" || product.category === "dugi-rukav" ? "Dres" : "Dres i hlačice";
+  const segmentLabel = paket ? (sizeless ? PAKET_SEGMENT_LABEL : PAKET_KIT_SEGMENT_LABEL) : product.category === "trenirka" ? "Trenirka" : product.category === "streetwear" ? "Streetwear" : segment === "adult" || product.category === "dugi-rukav" ? "Dres" : "Dres i hlačice";
   const gallery = product.images ?? getJerseyGallery(product.slug);
   // Sličica: vješalica (dres/trenirka) ili složena slika kompleta; stara fotografija samo ako nema ničega.
   const hangerSrc = hangerThumbSrc(product.slug);
@@ -186,6 +195,8 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
   };
 
   const openSheet = (e: React.MouseEvent) => {
+    // paket bez dresa: nema veličine → "+" odmah dodaje (size "")
+    if (sizeless) return addSize(e, "");
     stop(e);
     setSegment(defaultSegment);
     setSheetMounted(true);
@@ -253,6 +264,20 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
           ) : (
             /* Kompleti (složena slika na vješalici) i proizvodi bez vješalice — tamna ploha, nikad bijela.
                Gornjih 40 px ostaje prazno za srce. */
+            paket ? (
+              <div className="relative aspect-[3/2] bg-[#262626]">
+                {thumbSrc ? (
+                  <Image
+                    src={thumbSrc}
+                    alt={productImageAlt(product, gallery[0]?.altLabel)}
+                    fill
+                    priority={priority}
+                    sizes="(max-width: 768px) 50vw, 25vw"
+                    className={`object-cover transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:scale-[1.035] ${soldOut ? "opacity-40" : ""}`}
+                  />
+                ) : null}
+              </div>
+            ) : (
             <div className={`${kompletSet ? "" : "hc-fallback "}relative aspect-[4/5] bg-[radial-gradient(ellipse_80%_55%_at_50%_0%,rgba(255,255,255,0.05),rgba(255,255,255,0)_70%),linear-gradient(180deg,#141414,#0a0a0a)]`}>
               {thumbSrc ? (
                 <Image
@@ -267,6 +292,7 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
                 <div className="flex h-full items-center justify-center font-heading text-[13px] tracking-[0.22em] text-white/30">DRESIFY</div>
               )}
             </div>
+            )
           )}
         </Link>
 
@@ -339,18 +365,32 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
               }`}
             >
               <div className="mb-2 flex h-6 items-center justify-between gap-2">
-                {added ? (
+                {added !== null ? (
                   <span className={`flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.16em] ${c.barAccent}`}>
-                    <Check strokeWidth={2} className="h-3.5 w-3.5" /> Dodano · {added}
+                    <Check strokeWidth={2} className="h-3.5 w-3.5" /> Dodano{added ? ` · ${added}` : ""}
                   </span>
+                ) : sizeless ? (
+                  <span className="text-[12px] font-medium uppercase tracking-[0.16em] text-white/45">Bez veličine</span>
                 ) : hasBoth ? (
                   segmentTabs()
                 ) : (
                   <span className="text-[12px] font-medium uppercase tracking-[0.16em] text-white/45">Veličina</span>
                 )}
-                {!added && stock > 0 && <span className={`shrink-0 text-[12px] ${barStock}`}>Ostalo {stock} kom</span>}
+                {added === null && stock > 0 && <span className={`shrink-0 text-[12px] ${barStock}`}>Ostalo {stock} kom</span>}
               </div>
               <div className="flex gap-1">
+                {sizeless ? (
+                  <button
+                    type="button"
+                    tabIndex={showBar ? 0 : -1}
+                    onClick={(e) => addSize(e, "")}
+                    className={`h-9 min-w-0 flex-1 rounded-[10px] text-[12px] font-medium uppercase tracking-[0.12em] transition-[transform,background-color,color] duration-150 active:scale-95 ${
+                      added !== null ? c.barAdded : "border border-white/[0.08] bg-white/[0.06] text-white hover:border-white hover:bg-white hover:text-black"
+                    }`}
+                  >
+                    Dodaj u košaricu
+                  </button>
+                ) : null}
                 {currentSizes.map((size) => {
                   const oos = segmentOut || sizeOptions.soldOutSizes.includes(size);
                   return (
@@ -479,7 +519,7 @@ export function ProductCard({ product, priority = false, theme = "jersey" }: { p
               <span aria-hidden className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${themed ? c.dot : "bg-[#e8ff3c] shadow-[0_0_8px_rgba(232,255,60,0.6)]"}`} />
               <span>
                 {segment === "kid" ? "Dječje veličine su visina u cm. " : ""}Dodir na veličinu odmah dodaje{" "}
-                {product.category === "trenirka" ? "trenirku" : product.category === "streetwear" ? "komplet" : "dres"} u košaricu.
+                {paket ? "paket" : product.category === "trenirka" ? "trenirku" : product.category === "streetwear" ? "komplet" : "dres"} u košaricu.
               </span>
             </p>
           </div>

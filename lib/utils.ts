@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 
 import { CURRENCY_LABEL, JERSEY_PRICE_EUR, SITE_URL, WHATSAPP_URL } from "@/lib/site";
 import { addonsText, type MixAddons } from "@/lib/mix";
+import { isPaket, isPaketWithKit, paketTypeLabel } from "@/lib/paket";
 
 export function cn(...inputs: ClassValue[]) {
   return clsx(inputs);
@@ -145,38 +146,56 @@ export function storageAvailable() {
 }
 
 export function createCartInquiryMessage(
-  items: Array<{ klub: string; igrac: string; size: string; segmentLabel: string }>
+  items: Array<{ klub: string; igrac: string; size: string; segmentLabel: string; slug?: string; category?: string }>
 ) {
   if (!items.length) {
     return "";
   }
 
   return items
-    .map(
-      (item, index) =>
-        `${index + 1}. ${item.klub} - ${item.igrac}, ${item.segmentLabel.toLowerCase()}, veli\u010dina ${item.size}, ${formatPrice()}`
-    )
+    .map((item, index) => {
+      const paket = paketLineText(item);
+      if (paket) return `${index + 1}. ${paket}, ${formatPrice()}`;
+      return `${index + 1}. ${item.klub} - ${item.igrac}, ${item.segmentLabel.toLowerCase()}, veli\u010dina ${item.size}, ${formatPrice()}`;
+    })
     .join("\n");
 }
 
+// Poklon paket u retku narudžbe — jednoznačno za pakiranje (po slugu radi i bez kategorije):
+//   bez dresa → "Poklon paket Messi (Inter Miami), bez dresa"
+//   s dresom  → "Poklon paket Messi (Inter Miami) + dječji dres i hlačice, veličina 128"
+// Vraća null ako stavka nije paket. Riječ "komplet" se ovdje namjerno ne koristi.
+export function paketLineText(item: { klub: string; igrac: string; size: string; slug?: string; category?: string }): string | null {
+  if (!isPaket(item)) return null;
+  const player = repairText(item.igrac).replace(/\s*[—–-]\s*poklon paket.*$/i, "").trim() || repairText(item.igrac);
+  const klub = repairText(item.klub).trim();
+  const head = `Poklon paket ${player}${klub ? ` (${klub})` : ""}`;
+  if (!isPaketWithKit(item)) return `${head}, bez dresa`;
+  const size = item.size?.trim();
+  return `${head} + dje\u010dji dres i hla\u010dice${size ? `, veli\u010dina ${size}` : ""}`;
+}
+
 // Što je zapravo artikl — po kategoriji, ne po "segmentu" (trenirka nije dres).
-export function cartItemTypeLabel(item: { segmentLabel: string; category?: string; addons?: MixAddons }) {
+export function cartItemTypeLabel(item: { segmentLabel: string; category?: string; slug?: string; addons?: MixAddons }) {
+  if (isPaket(item)) return paketTypeLabel(item);
   if (item.category === "trenirka") return `trenirka (jakna + hlače)${addonsText(item.addons)}`;
   if (item.category === "streetwear") return "streetwear";
   return item.segmentLabel.toLowerCase();
 }
 
 export function createCartOrderSummary(
-  items: Array<{ klub: string; igrac: string; size: string; segmentLabel: string; category?: string; price?: number; addons?: MixAddons }>
+  items: Array<{ klub: string; igrac: string; size: string; segmentLabel: string; slug?: string; category?: string; price?: number; addons?: MixAddons }>
 ) {
   if (!items.length) {
     return "";
   }
 
   return items
-    .map(
-      (item, index) =>
-        `${index + 1}. ${item.klub} - ${item.igrac}, ${cartItemTypeLabel(item)}, veli\u010dina ${item.size}, ${formatEuroAmount(item.price ?? JERSEY_PRICE_EUR)}`
-    )
+    .map((item, index) => {
+      const price = formatEuroAmount(item.price ?? JERSEY_PRICE_EUR);
+      const paket = paketLineText(item);
+      if (paket) return `${index + 1}. ${paket}, ${price}`;
+      return `${index + 1}. ${item.klub} - ${item.igrac}, ${cartItemTypeLabel(item)}, veli\u010dina ${item.size}, ${price}`;
+    })
     .join("\n");
 }

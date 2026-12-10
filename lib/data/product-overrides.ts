@@ -193,18 +193,18 @@ export function customToJersey(c: CustomRow): Jersey {
     soldOutSizes: c.soldOutSizes ? c.soldOutSizes.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
     customSizes: c.sizes ? c.sizes.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
     descriptionOverride: c.description || undefined,
-    images: urls.map((src, i) => ({ src, altLabel: i === 0 ? "prednja strana" : i === 1 ? "stražnja strana" : `slika ${i + 1}` })),
+    images: urls.map((src, i) => ({ src, altLabel: c.category === "paket" ? (i === 0 ? "poklon paket" : `slika ${i + 1}`) : i === 0 ? "prednja strana" : i === 1 ? "stražnja strana" : `slika ${i + 1}` })),
     isCustom: true,
     category: c.category || "dres"
   };
 }
 
-// Custom DRESOVI za katalog (bez streetweara i trenirki — one imaju svoje stranice).
+// Custom DRESOVI za katalog (bez streetweara, trenirki i poklon paketa — imaju svoje stranice).
 async function getCustomJerseys(): Promise<Jersey[]> {
   const rows = await fetchCustomRows();
   return rows.map(customToJersey).filter((j) => {
     const cat = j.category ?? "dres";
-    return cat !== "streetwear" && cat !== "trenirka";
+    return cat !== "streetwear" && cat !== "trenirka" && cat !== "paket";
   });
 }
 
@@ -219,6 +219,21 @@ export async function getStreetwearProducts(): Promise<Jersey[]> {
 export async function getTrenirkaProducts(): Promise<Jersey[]> {
   const rows = await fetchCustomRows();
   return rows.filter((c) => (c.category ?? "dres") === "trenirka").map(customToJersey);
+}
+
+// Poklon paketi (set igračaka; bez dresa / s dječjim dresom) — zasebna stranica /paketi.
+// Redoslijed: po igraču, a unutar igrača prvo "bez dresa" pa "s dresom".
+export async function getPaketProducts(): Promise<Jersey[]> {
+  const rows = await fetchCustomRows();
+  return rows
+    .filter((c) => (c.category ?? "dres") === "paket")
+    .map(customToJersey)
+    .sort((a, b) => {
+      const base = (s: string) => s.replace(/-s-dresom$/, "");
+      const ba = base(a.slug), bb = base(b.slug);
+      if (ba !== bb) return ba.localeCompare(bb);
+      return a.slug.length - b.slug.length;
+    });
 }
 
 // Slugovi koji su se barem jednom prodali (za prikaz zvjezdica). Best-effort.

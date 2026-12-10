@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { getSettingsFresh } from "@/lib/settings";
 import { formatCroatianName, phoneKey, repairText } from "@/lib/utils";
 import { lookupIps } from "@/lib/ip-geo";
+import { isPaketKitSlug, isPaketSlug } from "@/lib/paket";
+import { COST_PAKET_EUR } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -266,8 +268,10 @@ export async function GET(request: Request) {
   // Prikupio = tko je poslao (shippedBy). Iznos = ROBA BEZ DOSTAVE (dostava nije
   // prihod — to je povrat onoga što je pošiljatelj platio iz svog džepa).
   // Komplet (dres + hlačice + lopta + kapa) ima drukčiju maržu → broji se odvojeno od dresa.
+  // Poklon paket nikad nije komplet (svoja nabava, vidi orderCost).
   const isKomplet = (it: { slug?: string | null; klub?: string | null; igrac?: string | null }) =>
-    /komplet/i.test(it.slug || "") || /komplet/i.test(it.klub || "") || /komplet/i.test(it.igrac || "");
+    !isPaketSlug(it.slug) &&
+    (/komplet/i.test(it.slug || "") || /komplet/i.test(it.klub || "") || /komplet/i.test(it.igrac || ""));
 
   // Koliko je dresova/kompleta u SVIM filtriranim narudžbama (ne samo na ovoj
   // stranici) — popis se učitava stranicu po stranicu, pa se ne može zbrojiti
@@ -321,7 +325,10 @@ export async function GET(request: Request) {
     let c = 0;
     for (const it of o.items) {
       const qty = it.quantity || 1;
-      const unit = it.slug && streetwearSlugs.has(it.slug) ? costStreetwear : isKomplet(it) ? costKomplet : costDres;
+      // Poklon paket (po slugu): bez dresa 14 €, s dresom 14 € + dječji dres (costDres).
+      const unit = isPaketKitSlug(it.slug) ? COST_PAKET_EUR + costDres
+        : isPaketSlug(it.slug) ? COST_PAKET_EUR
+        : it.slug && streetwearSlugs.has(it.slug) ? costStreetwear : isKomplet(it) ? costKomplet : costDres;
       c += unit * qty;
     }
     return c;

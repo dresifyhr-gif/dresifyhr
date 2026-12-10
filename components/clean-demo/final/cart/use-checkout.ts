@@ -12,7 +12,7 @@ import { fbTrack, readCookie } from "@/lib/fbpixel";
 import type { FulfillmentType } from "@/lib/orders";
 import { computePromoDiscount, GIFT_STORAGE_KEY, type PromoCode } from "@/lib/promo";
 import { COD_FEE_EUR, FREE_SHIPPING_THRESHOLD_EUR, HOME_DELIVERY_PRICE_EUR } from "@/lib/site";
-import { createCartOrderSummary, repairText } from "@/lib/utils";
+import { createCartOrderSummary, paketLineText, repairText } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
 /*  DEMO blagajna — ISTA logika narudžbe kao živi obrazac               */
@@ -251,7 +251,12 @@ export function useCheckout() {
     }
 
     const cartSummaryText = items
-      .map((item, i) => `${i + 1}. ${repairText(item.klub)} — ${repairText(item.igrac)}, ${item.size}, ${item.segmentLabel}`)
+      .map((item, i) => {
+        // poklon paket: jasno "bez dresa" / "+ dječji dres i hlačice, veličina N" (ide u Sheets)
+        const paket = paketLineText(item);
+        if (paket) return `${i + 1}. ${paket}`;
+        return `${i + 1}. ${repairText(item.klub)} — ${repairText(item.igrac)}, ${item.size}, ${item.segmentLabel}`;
+      })
       .join("\n");
 
     try {

@@ -10,7 +10,8 @@ import { sendNewOrderPush } from "@/lib/push";
 import { logOrderToSheet } from "@/lib/sheets";
 import { saveOrderToDb } from "@/lib/order-db";
 import { getProductsFresh } from "@/lib/data/product-overrides";
-import { getJerseyBySlug, getJerseySizeOptions } from "@/lib/data/jerseys";
+import { getJerseyBySlug, getJerseySizeOptions, isPurchasable } from "@/lib/data/jerseys";
+import { isSizelessPaket } from "@/lib/paket";
 import { normalizeIgHandle, autoEnterGiveaway } from "@/lib/giveaway";
 import { sendCapiPurchase } from "@/lib/meta-capi";
 import { decrementSizeStock } from "@/lib/stock";
@@ -78,7 +79,22 @@ async function findUnavailableItems(
   products: FreshProducts
 ) {
   const bad: string[] = [];
-  const checked = items.filter((it) => it.slug && it.size); // ručne stavke / bez veličine — preskoči
+  // Poklon paket BEZ dresa nema veličinu — blokira se samo kad je ručno rasprodan
+  // (outOfStock "all" ili stock 0), isto pravilo kao na stranici (isPurchasable).
+  const sizeless = (slug: string) => {
+    const p = products.get(slug);
+    return p ? isSizelessPaket(p) : isSizelessPaket({ slug });
+  };
+  for (const it of items) {
+    if (!it.slug || !sizeless(it.slug)) continue;
+    try {
+      const product = products.get(it.slug);
+      if (product && !isPurchasable(product)) bad.push(`${product.klub} ${product.igrac}`.replace(/\s+/g, " ").trim());
+    } catch {
+      // fail-open
+    }
+  }
+  const checked = items.filter((it) => it.slug && it.size && !sizeless(it.slug)); // ručne stavke / bez veličine / paket bez dresa — preskoči
   for (const it of checked) {
     try {
       const product = products.get(it.slug);

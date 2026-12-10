@@ -633,7 +633,7 @@ function FocusDesk({ item, index, total, onOpen, onIntent }: FocusProps) {
           }}
           className="group mt-5 flex h-14 w-full items-center justify-between rounded-[6px] bg-[#e8ff3c] px-6 text-[15px] font-bold uppercase tracking-[0.06em] text-black shadow-[0_14px_36px_-12px_rgba(232,255,60,.7)] transition-colors duration-200 hover:bg-[#f2ff7a]"
         >
-          {t.viewJersey}
+          {item.img.kind === "trenirka" ? t.viewTracksuit : t.viewJersey}
           <ArrowRight strokeWidth={2} className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" />
         </Link>
         <p className="mt-3 text-[13px] text-white/50">{t.codLine}</p>
@@ -694,7 +694,7 @@ function FocusMobile({ item, index, total, onOpen, onIntent }: FocusProps) {
         onClick={click}
         className="mt-3 flex h-[52px] w-full items-center justify-between rounded-[6px] bg-[#e8ff3c] px-5 text-[14px] font-bold uppercase tracking-[0.06em] text-black shadow-[0_14px_36px_-12px_rgba(232,255,60,.7)] active:bg-[#d6ec2c]"
       >
-        {t.viewJersey}
+        {item.img.kind === "trenirka" ? t.viewTracksuit : t.viewJersey}
         <ArrowRight strokeWidth={2} className="h-5 w-5" />
       </Link>
       <p className="mt-2.5 text-center text-[12.5px] text-white/45">{t.codLine}</p>

@@ -1,4 +1,5 @@
 import { repairText } from "@/lib/utils";
+import { PAKET_CONTENTS, isPaketWithKit, isSizelessPaket } from "@/lib/paket";
 
 export type Jersey = {
   id: number;
@@ -248,6 +249,10 @@ export function getJerseyStock(product: Jersey): number {
 //   zbroj podcijenio zalihu (nepraćena veličina se i dalje prodaje).
 // - Inače ručno upisana ukupna količina (stock) iz admina.
 function getKnownStock(product: Jersey): number | null {
+  if (isSizelessPaket(product)) {
+    if (product.outOfStock === "all") return 0;
+    return typeof product.stock === "number" && Number.isFinite(product.stock) ? Math.max(0, product.stock) : null;
+  }
   const sizes = getPurchasableSizes(product);
   if (!sizes.length) return 0;
   const bySize = product.sizeStock;
@@ -290,6 +295,24 @@ export function isNationalTeam(product: Jersey) {
 }
 
 export function getJerseySizeOptions(product: Jersey) {
+  // Poklon paket: bez dresa = bez veličina; s dresom = samo dječje veličine dresa.
+  if (product.category === "paket") {
+    const kids = isPaketWithKit(product)
+      ? (product.customSizes?.length ? product.customSizes.filter((s) => /\d/.test(s)) : [...kidSizes])
+      : [];
+    return {
+      hasKids: kids.length > 0,
+      hasAdults: false,
+      adults: [] as string[],
+      kids,
+      adultsOutOfStock: product.outOfStock === "adults" || product.outOfStock === "all",
+      kidsOutOfStock: product.outOfStock === "kids" || product.outOfStock === "all",
+      soldOutSizes: Array.from(new Set([
+        ...(product.soldOutSizes ?? []),
+        ...(product.sizeStock ? Object.entries(product.sizeStock).filter(([, n]) => (n ?? 0) <= 0).map(([s]) => s) : [])
+      ]))
+    };
+  }
   // Streetwear: fiksni raspon XS–L, bez dječjih.
   const isStreetwear = product.category === "streetwear";
   // Dugi rukav: fiksni raspon 152–L (youth 152-176 + odrasli S-L), neovisno o `vel`.
@@ -357,6 +380,8 @@ export function getJerseySizeOptions(product: Jersey) {
 // sizeStock <= 0). Koristi se za schema.org availability i feedove, da Google
 // vidi isto što i kupac.
 export function isPurchasable(product: Jersey): boolean {
+  // Poklon paket bez dresa nema veličine — kupiv je dok nije ručno rasprodan.
+  if (isSizelessPaket(product)) return product.outOfStock !== "all" && product.stock !== 0;
   return getPurchasableSizes(product).length > 0;
 }
 
@@ -451,6 +476,29 @@ export function getJerseyDescription(product: Jersey, locale: "hr" | "en" = "hr"
   // Trenirka = kompletni set jakna + hlače.
   const isTrenirka = product.category === "trenirka";
   const adultRangeEN = isNationalTeam(product) ? "S–XXL" : "S–XL";
+
+  // Poklon paket: set igračaka (PAKET_CONTENTS); "s dresom" još i dječji dres + hlačice.
+  // Igrač = dio naziva prije " — " ("Messi — poklon paket" → "Messi").
+  if (product.category === "paket") {
+    const player = igrac.split(/\s+[—–-]\s+/)[0].trim() || klub;
+    const kit = isPaketWithKit(product);
+    if (locale === "en") {
+      return [
+        `${player} gift set (${klub}) — a complete football set for young fans: a ball with the player, a boxed player figure, keyrings, sticker packs, trading card boxes and a surprise ball.`,
+        kit
+          ? `This version also includes the ${player} kids' jersey and shorts, in kids' sizes 104–176 — pick the size on the product page.`
+          : `This version comes without a jersey, so there is no size to choose — just add it to the cart.`,
+        "A ready-made gift for birthdays and holidays. Delivery across Croatia in 2–5 business days, cash on delivery."
+      ];
+    }
+    return [
+      `${player} poklon paket (${klub}) — zaokružen nogometni set za male navijače: ${PAKET_CONTENTS}.`,
+      kit
+        ? `Ova verzija uključuje i dječji dres i hlačice igrača ${player}, u dječjim veličinama 104–176 — veličinu odabereš na stranici.`
+        : `Ova verzija je bez dresa, pa ne biraš veličinu — samo ga dodaj u košaricu.`,
+      "Gotov poklon za rođendan, blagdane ili bez povoda. Dostava po cijeloj Hrvatskoj uz plaćanje pouzećem, isporuka 2–5 radnih dana."
+    ];
+  }
 
   if (locale === "en") {
     const introEN = isKomplet

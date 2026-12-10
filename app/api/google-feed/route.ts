@@ -1,5 +1,6 @@
 import { REDIRECTED_PRODUCT_SLUGS, jerseys, isNationalTeam, isPurchasable } from "@/lib/data/jerseys";
-import { getCatalogProducts, getStreetwearProducts, getTrenirkaProducts } from "@/lib/data/product-overrides";
+import { getCatalogProducts, getPaketProducts, getStreetwearProducts, getTrenirkaProducts } from "@/lib/data/product-overrides";
+import { PAKET_CONTENTS, isPaket, isPaketWithKit } from "@/lib/paket";
 import { getJerseyGallery } from "@/lib/data/jersey-media";
 import { JERSEY_PRICE_EUR, SHIPPING_PRICE_EUR, SITE_NAME, SITE_URL } from "@/lib/site";
 import { repairText } from "@/lib/utils";
@@ -24,9 +25,9 @@ function xmlEscape(value: string) {
 export async function GET() {
   // Trenirke imaju svoju stranicu (/trenirke) pa nisu u getCatalogProducts — dodaj ih
   // izričito, inače ih katalog (Meta / Google Shopping) nikad ne vidi.
-  const [catalog, streetwear, trenirke] = await Promise.all([getCatalogProducts(jerseys), getStreetwearProducts(), getTrenirkaProducts()]);
+  const [catalog, streetwear, trenirke, paketi] = await Promise.all([getCatalogProducts(jerseys), getStreetwearProducts(), getTrenirkaProducts(), getPaketProducts()]);
   // Bez slugova čiji URL preusmjerava (Merchant Center odbija stavke s redirectom).
-  const allProducts = [...catalog, ...streetwear, ...trenirke].filter((p) => !REDIRECTED_PRODUCT_SLUGS.has(p.slug));
+  const allProducts = [...catalog, ...streetwear, ...trenirke, ...paketi].filter((p) => !REDIRECTED_PRODUCT_SLUGS.has(p.slug));
   const items = allProducts
     .map((product) => {
       const klub = repairText(product.klub);
@@ -40,14 +41,22 @@ export async function GET() {
 
       const isTrenirka = product.category === "trenirka";
       const isLongSleeve = product.category === "dugi-rukav";
-      const title = isKomplet
+      // Poklon paket (set igračaka): "Inter Miami Messi poklon paket" — ime igrača je dio naziva prije " — ".
+      const paket = isPaket(product);
+      const paketKit = isPaketWithKit(product);
+      const paketName = igrac.split(/\s+[—–-]\s+/)[0].trim();
+      const title = paket
+        ? `${klub} ${paketName} poklon paket${paketKit ? " + dječji dres i hlačice" : ""}`
+        : isKomplet
         ? `${klub} ${igrac}`
         : isTrenirka
           ? `${klub} ${igrac} — trenirka (jakna + hlače)`
           : isLongSleeve
             ? `${klub} ${igrac} — dres dugih rukava`
             : `${klub} ${igrac} — nogometni dres`;
-      const description = isKomplet
+      const description = paket
+        ? `Poklon paket ${paketName} (${klub}): ${PAKET_CONTENTS}.${paketKit ? ` Uz paket dolaze dječji dres i hlačice ${paketName} (dječje veličine 104–176).` : ""} Dostava pouzećem po cijeloj Hrvatskoj.`
+        : isKomplet
         ? `${klub} ${igrac}. Komplet uključuje dres, hlačice, loptu i kapu. Dostupno za djecu i odrasle. Dostava pouzećem po cijeloj Hrvatskoj.`
         : isTrenirka
           ? `Trenirka ${klub} ${igrac} — komplet jakna + hlače. Dostupne veličine odaberi na stranici. Dostava pouzećem po cijeloj Hrvatskoj.`
@@ -70,8 +79,8 @@ export async function GET() {
       </g:shipping>
       <g:brand>${xmlEscape(SITE_NAME)}</g:brand>
       <g:identifier_exists>no</g:identifier_exists>
-      <g:product_type>${xmlEscape(liga)}</g:product_type>
-      <g:google_product_category>5424</g:google_product_category>
+      <g:product_type>${xmlEscape(paket ? "Poklon paketi" : liga)}</g:product_type>
+      <g:google_product_category>${paket ? 1239 /* Toys & Games */ : 5424}</g:google_product_category>
     </item>`;
     })
     .join("\n");

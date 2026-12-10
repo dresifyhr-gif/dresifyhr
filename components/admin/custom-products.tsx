@@ -7,6 +7,7 @@ import { useLeagues } from "@/components/admin/use-leagues";
 
 import { BulkAdd } from "@/components/admin/bulk-add";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import { PAKET_KIT_PRICE_EUR, PAKET_KIT_SUFFIX, PAKET_PRICE_EUR, PAKET_SLUG_PREFIX } from "@/lib/paket";
 
 type Custom = {
   id: string;
@@ -29,7 +30,7 @@ type Custom = {
 // Veličine: sastavi "Odrasli" / "Djeca" dio (getJerseySizeOptions gleda ove ključne riječi u vel).
 const buildVel = (adults: boolean, kids: boolean) =>
   [kids ? "Djeca: 104-176" : "", adults ? "Odrasli: S-XXL" : ""].filter(Boolean).join(" · ") || "Odrasli: S-XXL";
-const empty = { id: "", category: "dres", klub: "", igrac: "", liga: "Reprezentacija", price: "20", retro: false, adults: true, kids: true, badge: "", description: "", images: [] as string[], sizeStock: {} as Record<string, string> };
+const empty = { id: "", category: "dres", klub: "", igrac: "", liga: "Reprezentacija", price: "20", retro: false, adults: true, kids: true, paketKit: false, badge: "", description: "", images: [] as string[], sizeStock: {} as Record<string, string> };
 
 // Veličine za unos količine (po segmentu). Prazno polje = ne pratim (nepoznato).
 const FORM_ADULT = ["S", "M", "L", "XL", "XXL"];
@@ -39,8 +40,8 @@ const FORM_STREET = ["XS", "S", "M", "L"];
 const FORM_LONGSLEEVE = ["152", "164", "176", "S", "M", "L"];
 // Trenirka (jakna + hlače) — spojene EU + XS. Upiši količinu samo za veličine koje ta trenirka ima.
 const FORM_TRENIRKA = ["110/116", "128/134", "158/164", "170/176", "XS"];
-// Zadana cijena po kategoriji (streetwear 50 €, trenirka 35 €, dugi rukav 30 €, obični dres 20 €).
-const defaultPriceFor = (cat: string) => (cat === "streetwear" ? "50" : cat === "trenirka" ? "35" : cat === "dugi-rukav" ? "30" : "20");
+// Zadana cijena po kategoriji (streetwear 50 €, trenirka 35 €, dugi rukav 30 €, poklon paket 25 €, obični dres 20 €).
+const defaultPriceFor = (cat: string) => (cat === "streetwear" ? "50" : cat === "trenirka" ? "35" : cat === "dugi-rukav" ? "30" : cat === "paket" ? String(PAKET_PRICE_EUR) : "20");
 
 export function CustomProducts() {
   const LIGE = useLeagues();
@@ -55,6 +56,9 @@ export function CustomProducts() {
   const [aiImgInfo, setAiImgInfo] = useState<{ seen: string; confidence: string } | null>(null);
   const [showList, setShowList] = useState(false); // duga lista skrivena po defaultu
   const [showBulk, setShowBulk] = useState(false);
+  // Kod uređivanja: paket ↔ ostale kategorije se ne mijenja (paket se prepoznaje po slugu).
+  const editSlug = f.id ? list.find((p) => p.id === f.id)?.slug : undefined;
+  const editingPaket = editSlug != null ? editSlug.startsWith(PAKET_SLUG_PREFIX) : null;
 
   // Iz SLIKE proizvoda AI pročita klub, igrača + broj, ligu, boje i složi opis.
   async function aiFromImage(url?: string) {
@@ -71,12 +75,12 @@ export function CustomProducts() {
       if (d?.ok) {
         setF((prev) => ({
           ...prev,
-          // Dugi rukav / trenirku ne diramo — AI sa slike prepozna "dres", ne smije pregaziti izbor.
-          category: prev.category === "dugi-rukav" || prev.category === "trenirka" ? prev.category : d.category || prev.category,
+          // Dugi rukav / trenirku / paket ne diramo — AI sa slike prepozna "dres", ne smije pregaziti izbor.
+          category: prev.category === "dugi-rukav" || prev.category === "trenirka" || prev.category === "paket" ? prev.category : d.category || prev.category,
           klub: d.klub || prev.klub,
           igrac: d.igrac || prev.igrac,
           liga: LIGE.includes(d.liga) ? d.liga : prev.liga,
-          retro: d.retro === true,
+          retro: prev.category === "paket" ? false : d.retro === true,
           badge: d.badge || prev.badge,
           description: d.description || prev.description,
           // streetwear je 50 € — postavi samo ako je cijena još zadana
@@ -148,7 +152,7 @@ export function CustomProducts() {
 
   function edit(p: Custom) {
     const vel = p.vel || "Djeca: 104-176 · Odrasli: S-XXL";
-    setF({ id: p.id, category: p.category || "dres", klub: p.klub, igrac: p.igrac, liga: p.liga, price: String(p.price), retro: p.retro, adults: vel.includes("Odrasli"), kids: vel.includes("Djeca"), badge: p.badge || "", description: p.description || "", images: p.images, sizeStock: Object.fromEntries(Object.entries(p.sizeStock || {}).map(([k, v]) => [k, String(v)])) });
+    setF({ id: p.id, category: p.category || "dres", klub: p.klub, igrac: p.igrac, liga: p.liga, price: String(p.price), retro: p.retro, adults: vel.includes("Odrasli"), kids: vel.includes("Djeca"), paketKit: p.category === "paket" && p.slug.endsWith(PAKET_KIT_SUFFIX), badge: p.badge || "", description: p.description || "", images: p.images, sizeStock: Object.fromEntries(Object.entries(p.sizeStock || {}).map(([k, v]) => [k, String(v)])) });
     setOpen(true);
   }
 
@@ -161,7 +165,8 @@ export function CustomProducts() {
       body: JSON.stringify({
         ...f,
         price: Number(f.price.replace(",", ".")) || 20,
-        vel: f.category === "dugi-rukav" ? "Djeca: 152-176 · Odrasli: S-L" : f.category === "trenirka" ? "Trenirka (jakna + hlače)" : buildVel(f.adults, f.kids),
+        // Paket: bez dresa nema veličina; s dresom samo dječje (dres + hlačice).
+        vel: f.category === "paket" ? (f.paketKit ? "Djeca: 104-176" : "Bez veličine") : f.category === "dugi-rukav" ? "Djeca: 152-176 · Odrasli: S-L" : f.category === "trenirka" ? "Trenirka (jakna + hlače)" : buildVel(f.adults, f.kids),
         // Samo upisane veličine (prazno = ne pratim/nepoznato).
         sizeStock: Object.fromEntries(
           Object.entries(f.sizeStock)
@@ -228,19 +233,43 @@ export function CustomProducts() {
               { v: "dres", label: "👕 Dres" },
               { v: "dugi-rukav", label: "🧥 Dugi rukav" },
               { v: "trenirka", label: "🏃 Trenirka" },
-              { v: "streetwear", label: "🔥 Streetwear" }
+              { v: "streetwear", label: "🔥 Streetwear" },
+              { v: "paket", label: "🎁 Paket" }
             ].map((c) => (
               <button
                 key={c.v}
                 type="button"
-                onClick={() => setF((prev) => ({ ...prev, category: c.v, price: (!prev.price || ["20", "30", "35", "50"].includes(prev.price)) ? defaultPriceFor(c.v) : prev.price }))}
-                className={`rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${f.category === c.v ? (c.v === "streetwear" ? "bg-orange-500 text-white" : c.v === "dugi-rukav" ? "bg-sky-600 text-white" : c.v === "trenirka" ? "bg-teal-600 text-white" : "bg-[var(--a-text)] text-[var(--a-card)]") : "border border-[var(--a-line)] bg-[var(--a-card)] text-[var(--a-text-2)] hover:bg-[var(--a-surface-2)]"}`}
+                disabled={editingPaket !== null && (c.v === "paket") !== editingPaket}
+                title={editingPaket !== null && (c.v === "paket") !== editingPaket ? (editingPaket ? "Paket ne može promijeniti kategoriju" : "Postojeći proizvod ne može postati paket") : undefined}
+                onClick={() => setF((prev) => ({ ...prev, category: c.v, paketKit: c.v === "paket" ? prev.paketKit : false, price: (!prev.price || ["20", "25", "30", "35", "45", "50"].includes(prev.price)) ? (c.v === "paket" && prev.paketKit ? String(PAKET_KIT_PRICE_EUR) : defaultPriceFor(c.v)) : prev.price }))}
+                className={`rounded-[10px] px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${f.category === c.v ? (c.v === "streetwear" ? "bg-orange-500 text-white" : c.v === "dugi-rukav" ? "bg-sky-600 text-white" : c.v === "trenirka" ? "bg-teal-600 text-white" : c.v === "paket" ? "bg-rose-600 text-white" : "bg-[var(--a-text)] text-[var(--a-card)]") : "border border-[var(--a-line)] bg-[var(--a-card)] text-[var(--a-text-2)] hover:bg-[var(--a-surface-2)]"}`}
               >
                 {c.label}
               </button>
             ))}
           </div>
-          {f.category !== "streetwear" && (
+          {f.category === "paket" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-rose-200 bg-rose-50/50 p-2.5">
+              <span className="basis-full text-xs font-semibold text-[var(--a-text-2)] sm:basis-auto">Varijanta paketa:</span>
+              {[
+                { kit: false, label: `Bez dresa ${PAKET_PRICE_EUR} €` },
+                { kit: true, label: `S dresom ${PAKET_KIT_PRICE_EUR} €` }
+              ].map((v) => (
+                <button
+                  key={String(v.kit)}
+                  type="button"
+                  // Varijanta je zapisana u slugu (obračun nabave) — kod uređivanja se ne mijenja.
+                  disabled={!!f.id && f.paketKit !== v.kit}
+                  onClick={() => setF((prev) => ({ ...prev, paketKit: v.kit, price: String(v.kit ? PAKET_KIT_PRICE_EUR : PAKET_PRICE_EUR) }))}
+                  className={`rounded-[10px] px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40 ${f.paketKit === v.kit ? "bg-rose-600 text-white" : "border border-[var(--a-line)] bg-[var(--a-card)] text-[var(--a-text-2)] hover:bg-[var(--a-surface-2)]"}`}
+                >
+                  {v.label}
+                </button>
+              ))}
+              <span className="basis-full text-[11px] text-[var(--a-text-3)]">Naziv npr. „Messi — poklon paket” / „Messi — poklon paket s dresom” (bez riječi „komplet”).</span>
+            </div>
+          )}
+          {f.category !== "streetwear" && f.category !== "paket" && (
             <div className="rounded-[12px] border border-slate-900/10 bg-slate-900/5 p-3">
               <div className="mb-1.5 text-xs font-semibold text-[var(--a-text)]">🪄 AI popuni — upiši naziv, ostalo složi AI</div>
               <div className="flex gap-2">
@@ -264,7 +293,7 @@ export function CustomProducts() {
               <input value={f.klub} onChange={(e) => setF({ ...f, klub: e.target.value })} placeholder={f.category === "streetwear" ? "npr. Nike" : "npr. Hrvatska"} className="mt-1 w-full rounded-[10px] border border-[var(--a-line)] bg-[var(--a-card)] px-3 py-2 text-sm text-[var(--a-text)] outline-none focus:border-slate-400" />
             </label>
             <label className="text-xs font-medium text-[var(--a-text-2)]">{f.category === "streetwear" ? "Model / naziv" : "Igrač / naziv"}
-              <input value={f.igrac} onChange={(e) => setF({ ...f, igrac: e.target.value })} placeholder={f.category === "streetwear" ? "npr. Cortez — bijele" : "npr. Modrić nr10 — 2026"} className="mt-1 w-full rounded-[10px] border border-[var(--a-line)] bg-[var(--a-card)] px-3 py-2 text-sm text-[var(--a-text)] outline-none focus:border-slate-400" />
+              <input value={f.igrac} onChange={(e) => setF({ ...f, igrac: e.target.value })} placeholder={f.category === "streetwear" ? "npr. Cortez — bijele" : f.category === "paket" ? (f.paketKit ? "npr. Messi — poklon paket s dresom" : "npr. Messi — poklon paket") : "npr. Modrić nr10 — 2026"} className="mt-1 w-full rounded-[10px] border border-[var(--a-line)] bg-[var(--a-card)] px-3 py-2 text-sm text-[var(--a-text)] outline-none focus:border-slate-400" />
             </label>
             {f.category !== "streetwear" && (
               <label className="text-xs font-medium text-[var(--a-text-2)]">Liga
@@ -297,6 +326,8 @@ export function CustomProducts() {
               <span className="rounded-[10px] bg-sky-50 px-3 py-1 font-semibold text-sky-600">152 · 164 · 176 · S · M · L (dugi rukav)</span>
             ) : f.category === "trenirka" ? (
               <span className="rounded-[10px] bg-teal-50 px-3 py-1 font-semibold text-teal-600">110/116 · 128/134 · 158/164 · 170/176 · XS — upiši samo što imaš</span>
+            ) : f.category === "paket" ? (
+              <span className="rounded-[10px] bg-rose-50 px-3 py-1 font-semibold text-rose-600">{f.paketKit ? "Djeca 104–176 (dječji dres i hlačice)" : "Bez veličine (poklon paket)"}</span>
             ) : (
               <>
                 <button type="button" onClick={() => setF({ ...f, adults: !f.adults })} className={`rounded-[10px] px-3 py-1 font-semibold transition ${f.adults ? "bg-[var(--a-text)] text-[var(--a-card)]" : "border border-[var(--a-line)] text-[var(--a-text-3)] hover:bg-[var(--a-surface-2)]"}`}>Odrasli S–XXL</button>
@@ -310,7 +341,7 @@ export function CustomProducts() {
               Broj se automatski smanjuje nakon narudžbe; 0 = rasprodano (crveno). */}
           {(() => {
             const sizes =
-              f.category === "streetwear" ? FORM_STREET : f.category === "dugi-rukav" ? FORM_LONGSLEEVE : f.category === "trenirka" ? FORM_TRENIRKA : [...(f.adults ? FORM_ADULT : []), ...(f.kids ? FORM_KIDS : [])];
+              f.category === "streetwear" ? FORM_STREET : f.category === "dugi-rukav" ? FORM_LONGSLEEVE : f.category === "trenirka" ? FORM_TRENIRKA : f.category === "paket" ? (f.paketKit ? FORM_KIDS : []) : [...(f.adults ? FORM_ADULT : []), ...(f.kids ? FORM_KIDS : [])];
             if (!sizes.length) return null;
             return (
               <div>
@@ -338,7 +369,7 @@ export function CustomProducts() {
           })()}
 
           <div className="flex items-center gap-4 text-xs text-[var(--a-text-2)]">
-            {f.category !== "streetwear" && (
+            {f.category !== "streetwear" && f.category !== "paket" && (
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.retro} onChange={(e) => setF({ ...f, retro: e.target.checked })} /> Retro</label>
             )}
             <label className="flex items-center gap-1.5">Badge:
@@ -396,7 +427,7 @@ export function CustomProducts() {
           </div>
 
           <button type="button" onClick={save} disabled={saving || !f.klub.trim() || !f.igrac.trim()} className="rounded-[12px] bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40">
-            {saving ? "Spremam…" : f.id ? "Spremi izmjene" : f.category === "streetwear" ? "🔥 Spremi streetwear" : "Spremi dres"}
+            {saving ? "Spremam…" : f.id ? "Spremi izmjene" : f.category === "streetwear" ? "🔥 Spremi streetwear" : f.category === "paket" ? "🎁 Spremi paket" : "Spremi dres"}
           </button>
         </div>
       )}

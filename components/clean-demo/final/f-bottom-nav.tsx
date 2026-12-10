@@ -36,7 +36,7 @@ export function FBottomNav() {
   const path = (usePathname() ?? "/").replace(/\/$/, "");
   const active: Key | null =
     path === "" ? (inCatalog ? "catalog" : "home")
-    : path.startsWith("/dresovi") || path === "/kompleti" || path === "/slozi-mix" || path === "/trenirke" || path === "/streetwear" ? "catalog"
+    : path.startsWith("/dresovi") || path === "/kompleti" || path === "/slozi-mix" || path === "/trenirke" || path === "/streetwear" || path === "/paketi" ? "catalog"
     : path.startsWith("/racun") ? "account"
     : null;
 

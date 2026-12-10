@@ -17,6 +17,7 @@ import { getProductBySlug } from "@/lib/data/product-overrides";
 import { buildBreadcrumbSchema, buildMetadata, buildProductSchema, productMainImage } from "@/lib/seo";
 import { getServerTranslations } from "@/lib/get-server-translations";
 import { productTypeDescription, productTypeWord } from "@/lib/product-type";
+import { PAKET_CONTENTS, isPaketWithKit } from "@/lib/paket";
 import { repairText } from "@/lib/utils";
 import { noviProduct } from "@/components/novi/product";
 
@@ -48,14 +49,19 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   }
 
   const isStreetwear = product.category === "streetwear";
+  const isPaketProduct = product.category === "paket";
   const klub = repairText(product.klub);
   const igrac = repairText(product.igrac);
+  // Poklon paket: igrač je dio naziva prije " — " ("Messi — poklon paket s dresom" → "Messi").
+  const paketPlayer = (igrac.split(/\s+[—–-]\s+/)[0] || klub).trim();
 
   // Opis za Google i dijeljenje linka (WhatsApp/IG/FB) — PRAVA cijena i vrsta proizvoda.
   const price = product.price ?? (isStreetwear ? 50 : 20);
   const what = productTypeDescription(product);
   // "Komplet (dres + hlačice …)" već je u imenu → ne ponavljaj vrstu u opisu.
-  const descName = [klub, displayIgrac(klub, igrac), /komplet/i.test(igrac) ? "" : what].filter(Boolean).join(" ");
+  const descName = isPaketProduct
+    ? `${paketPlayer} poklon paket (${klub}): ${PAKET_CONTENTS}${isPaketWithKit(product) ? " + dječji dres i hlačice" : ""}`
+    : [klub, displayIgrac(klub, igrac), /komplet/i.test(igrac) ? "" : what].filter(Boolean).join(" ");
 
   // Naslov: <klub> <igrač> <vrsta> — <cijena> €. Ključna riječ ("dres", "trenirka",
   // "komplet") mora biti u naslovu; degenerirana imena (Japan Japan, Italija Prazan)
@@ -63,10 +69,12 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const typeWord = productTypeWord(product);
   const igracPart = displayIgrac(klub, igrac);
   // Vrsta se preskače ako je već u imenu; trenirka mora reći "trenirka" (ne samo "Komplet").
-  const typeContained = typeWord === "trenirka" ? /trenirka/i.test(igracPart) : /dres|komplet|trenirka/i.test(igracPart);
+  const typeContained = typeWord === "trenirka" ? /trenirka/i.test(igracPart) : /dres|komplet|trenirka|paket/i.test(igracPart);
   const typePart = typeContained ? "" : typeWord;
   const baseTitle = isStreetwear
     ? `${klub}${igracPart ? ` ${igracPart}` : ""} — streetwear komplet`
+    : isPaketProduct
+    ? `${paketPlayer} poklon paket${isPaketWithKit(product) ? " s dresom" : ""}`
     : [klub, igracPart, typePart].filter(Boolean).join(" ");
   const withPrice = isStreetwear ? baseTitle : `${baseTitle} — ${price} €`;
   // Template dodaje " | DRESIFY" (10 znakova); cilj je ≤ 60 ukupno.
@@ -80,6 +88,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     noindex: Boolean(product.hidden),
     keywords: isStreetwear
       ? [`${klub} streetwear`.toLowerCase(), `${igrac} komplet`.toLowerCase(), "streetwear hrvatska"]
+      : isPaketProduct
+      ? [`${paketPlayer} poklon paket`.toLowerCase(), `${klub} poklon`.toLowerCase(), "nogometni poklon paket", "poklon za dijete nogomet"]
       : [`${klub} dres`.toLowerCase(), `${igrac} dres`.toLowerCase(), "nogometni dres"]
   });
   // Predugo i bez cijene → bez " | DRESIFY" sufiksa (title.absolute).
@@ -99,15 +109,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const productSchema = buildProductSchema(product, stock);
   const isStreetwear = product.category === "streetwear";
   const isTrenirka = product.category === "trenirka";
-  const catLabel = isStreetwear ? "Streetwear" : isTrenirka ? "Trenirke" : t.productPage.breadcrumb.jerseys;
-  const catPath = isStreetwear ? "/streetwear" : isTrenirka ? "/trenirke" : "/dresovi";
+  const isPaketProduct = product.category === "paket";
+  const catLabel = isStreetwear ? "Streetwear" : isTrenirka ? "Trenirke" : isPaketProduct ? "Poklon paketi" : t.productPage.breadcrumb.jerseys;
+  const catPath = isStreetwear ? "/streetwear" : isTrenirka ? "/trenirke" : isPaketProduct ? "/paketi" : "/dresovi";
   const clubCollection = await getClubCollectionForProduct(product);
+  // Paket: Početna / Poklon paketi / Proizvod — bez klupskog huba (hub je za dresove).
+  const crumbCollection = isPaketProduct ? null : clubCollection;
   const productName = [repairText(product.klub), displayIgrac(product.klub, product.igrac)].filter(Boolean).join(" ");
   // Početna / Dresovi / <Klub hub> / Proizvod — klupski hub je međukorak.
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: t.productPage.breadcrumb.home, path: "/" },
     { name: catLabel, path: catPath },
-    ...(clubCollection ? [{ name: clubCollection.label, path: clubCollection.path }] : []),
+    ...(crumbCollection ? [{ name: crumbCollection.label, path: crumbCollection.path }] : []),
     { name: productName, path: `/dres/${product.slug}` }
   ]);
   const playerCollection = await getPlayerCollectionForProduct(product);
@@ -132,7 +145,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           breadcrumbs={[
             { label: t.productPage.breadcrumb.home, href: "/" },
             { label: catLabel, href: catPath },
-            ...(clubCollection ? [{ label: clubCollection.label, href: clubCollection.path }] : []),
+            ...(crumbCollection ? [{ label: crumbCollection.label, href: crumbCollection.path }] : []),
             { label: productName }
           ]}
           explore={[
@@ -161,7 +174,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           items={[
             { label: t.productPage.breadcrumb.home, href: "/" },
             { label: catLabel, href: catPath },
-            ...(clubCollection ? [{ label: clubCollection.label, href: clubCollection.path }] : []),
+            ...(crumbCollection ? [{ label: crumbCollection.label, href: crumbCollection.path }] : []),
             { label: productName }
           ]}
         />

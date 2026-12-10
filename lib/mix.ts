@@ -100,6 +100,8 @@ export const stripAddonText = (text: string) => {
 export function isMixEligible(p: { slug: string; liga?: string; category?: string }) {
   if (p.liga === "Komplet") return false;
   if (p.category === "streetwear") return false;
+  // Poklon paket već ima loptu i figuru.
+  if (p.category === "paket" || p.slug.startsWith("poklon-paket-")) return false;
   if (/mystery/i.test(p.slug)) return false;
   return true;
 }
