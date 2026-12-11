@@ -8,7 +8,7 @@ import { EFooter } from "@/components/clean-demo/final/e-footer";
 import { E_NAV_H, E_NAV_H_M, type EMega } from "@/components/clean-demo/final/e-css";
 import { ENav } from "@/components/clean-demo/final/e-nav";
 import { FBottomNav } from "@/components/clean-demo/final/f-bottom-nav";
-import { XBAR_H, useXmasOn } from "@/components/clean-demo/final/e-xmas";
+import { OBAVIJEST_H, useObavijestOn } from "@/components/clean-demo/final/e-obavijest";
 import { HangerCardsProvider } from "@/components/site/hanger-card-provider";
 import { useLanguage } from "@/contexts/language-context";
 
@@ -36,9 +36,9 @@ const isCheckout = (p: string) => p === "/checkout";
 const isProduct = (p: string) => p.startsWith("/dres/");
 
 /** Razmak ispod fiksne trake (sve osim naslovnice, gdje scena ide pod prozirnu traku). */
-function NavSpacer({ xbar = false }: { xbar?: boolean }) {
-  // božićna traka (samo ENav) je u fiksnom zaglavlju → isti razmak više dok je tema uključena
-  const x = xbar ? XBAR_H : 0; // traka je border-box: 30 px uklj. hairline
+function NavSpacer({ traka = false }: { traka?: boolean }) {
+  // traka s obaviješću (samo ENav) je u fiksnom zaglavlju → isti razmak više dok je uključena
+  const x = traka ? OBAVIJEST_H : 0;
   return (
     <div aria-hidden className="nv-nav-spacer" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="lg:hidden" style={{ height: E_NAV_H_M + x }} />
@@ -50,7 +50,7 @@ function NavSpacer({ xbar = false }: { xbar?: boolean }) {
 export function NoviHeader({ mega }: { mega: EMega }) {
   const p = norm(usePathname());
   const en = useLanguage().locale === "en";
-  const xmas = useXmasOn();
+  const traka = useObavijestOn();
   if (isCart(p)) {
     return (
       <>
@@ -71,7 +71,7 @@ export function NoviHeader({ mega }: { mega: EMega }) {
   return (
     <>
       <ENav mega={mega} back={isProduct(p) ? "/" : undefined} solid={!home} />
-      {home ? null : <NavSpacer xbar={xmas} />}
+      {home ? null : <NavSpacer traka={traka} />}
     </>
   );
 }

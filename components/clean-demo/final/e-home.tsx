@@ -15,6 +15,7 @@ import type { FilmHeroProps } from "./film/film-hero";
 import { OvalHero, type OvalHeroProps, type OvalSsrFrame } from "./film/oval-hero";
 import type { EStoreControl, EStoreProps } from "./e-store-3d";
 import { F_BASE, F_BNAV_H, F_HERO_KEY, F_RET_KEY } from "./f-css";
+import { OBAVIJEST_H, useObavijestOn } from "./e-obavijest";
 import { imeNames, kidsOnly } from "./ime-lib";
 import { isReturning, openProduct } from "./ime-transition";
 import { useEText } from "./e-i18n";
@@ -137,6 +138,7 @@ export function EHome({ items, children, between, title }: { items: OrmarRailIte
   const [proxy, setProxy] = useState<Proxy | null>(null);
   const control = useRef<EStoreControl | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
+  const traka = useObavijestOn();
   const proxyRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLSpanElement>(null);
   const activeRef = useRef(0);
@@ -221,7 +223,7 @@ export function EHome({ items, children, between, title }: { items: OrmarRailIte
       setDesk(d);
       setFitted(true);
       if (d) {
-        setSceneH(Math.round(Math.max(640, Math.min(1240, h))));
+        setSceneH(Math.round(Math.max(640, Math.min(1240, h - (traka ? OBAVIJEST_H : 0)))));
         return;
       }
       // natpis ispod scene (izmjeren; prije prvog mjerenja ~180 px) preklapa scenu M_OVER px
@@ -242,7 +244,7 @@ export function EHome({ items, children, between, title }: { items: OrmarRailIte
       window.removeEventListener("orientationchange", onR);
       ro?.disconnect();
     };
-  }, [desk]);
+  }, [desk, traka]);
 
   useEffect(() => {
     if (film || !canRun3D()) return;
@@ -445,7 +447,8 @@ export function EHome({ items, children, between, title }: { items: OrmarRailIte
       {title ? null : <h1 className="sr-only">{tx.h1}</h1>}
 
       <section aria-label={tx.rail} className="relative">
-        <style dangerouslySetInnerHTML={{ __html: SCENE_CSS }} />
+        <style dangerouslySetInnerHTML={{ __html: traka ? TRAKA_CSS : SCENE_CSS }} />
+        {traka ? <div aria-hidden className="eh-traka bg-[#0a0a0a]" /> : null}
         <div ref={sceneRef} className="eh-scene relative overflow-hidden bg-[#0a0a0a]" style={fitted ? { height: sceneH } : undefined}>
           {film && Hero ? (
             <Hero
@@ -652,10 +655,18 @@ const M_INFO_H = 131;
 const SSR_FRAME: OvalSsrFrame = { top: [E_NAV_H + 8, E_NAV_H_M + 4], hemPad: [175, M_OVER + M_FLOOR] };
 /** Visina scene prije prvog mjerenja = ista formula kao fit (računalo: clamp(640, vh, 1240); mobitel: vidljiva visina
     − donja traka − natpis + preklop) → ploča i natpis stoje na mjestu kad JS preuzme (bez skoka, CLS ≈ 0). */
+const M_SUB = F_BNAV_H - M_OVER + 6 + M_INFO_H;
 const SCENE_CSS =
   `.eh-scene{height:clamp(640px,100vh,1240px)}` +
-  `@media (max-width:1023.98px){.eh-scene{height:max(400px,min(180vw,860px,calc(100vh - ${F_BNAV_H - M_OVER + 6 + M_INFO_H}px)))}` +
-  `@supports (height:100svh){.eh-scene{height:max(400px,min(180vw,860px,calc(100svh - ${F_BNAV_H - M_OVER + 6 + M_INFO_H}px)))}}}`;
+  `@media (max-width:1023.98px){.eh-scene{height:max(400px,min(180vw,860px,calc(100vh - ${M_SUB}px)))}` +
+  `@supports (height:100svh){.eh-scene{height:max(400px,min(180vw,860px,calc(100svh - ${M_SUB}px)))}}}`;
+/** Traka s obaviješću spušta zaglavlje za OBAVIJEST_H → scena krene ispod nje.
+    Računalo: scena je za toliko niža (stane u isti ekran). Mobitel: pomak samo na niskim ekranima, gdje bi
+    logo inače sjeo na šipku (granica raste sa širinom; mjereno 320–430 px); viši ekrani ostaju kakvi jesu. */
+const TRAKA_CSS =
+  `.eh-traka{height:${OBAVIJEST_H}px}.eh-scene{height:clamp(640px,calc(100vh - ${OBAVIJEST_H}px),1240px)}` +
+  `@media (max-width:1023.98px){.eh-scene{height:max(400px,min(180vw,860px,calc(100vh - ${M_SUB}px)))}.eh-traka{height:clamp(0px,calc(376px + 100vw - 100vh),${OBAVIJEST_H}px)}` +
+  `@supports (height:100svh){.eh-scene{height:max(400px,min(180vw,860px,calc(100svh - ${M_SUB}px)))}.eh-traka{height:clamp(0px,calc(376px + 100vw - 100svh),${OBAVIJEST_H}px)}}}`;
 
 function FocusMobile({ item, index, total, onOpen, onIntent }: FocusProps) {
   const t = useEText();
@@ -699,7 +710,6 @@ function FocusMobile({ item, index, total, onOpen, onIntent }: FocusProps) {
         <ArrowRight strokeWidth={2} className="h-5 w-5" />
       </Link>
       <p className="mt-2.5 text-center text-[12.5px] text-white/45">{t.codLine}</p>
-      <p className="mt-1 text-center text-[12.5px] font-semibold text-[#e8ff3c]">{t.zagreb}</p>
     </div>
   );
 }

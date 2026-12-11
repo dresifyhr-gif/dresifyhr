@@ -17,7 +17,8 @@ import { FCartDrawer, useOpenCartDrawer } from "./cart/cart-drawer";
 import { CART_PAGE, CATALOG_PAGE } from "./cart/cart-css";
 import { LangSwitch } from "./e-footer";
 import { useEText } from "./e-i18n";
-import { XWordmark, XmasBar } from "./e-xmas";
+import { ObavijestBar } from "./e-obavijest";
+import { XWordmark } from "./e-xmas";
 import { ZagrebDostava } from "@/components/site/zagreb-dostava";
 
 /* ------------------------------------------------------------------ */
@@ -196,8 +197,8 @@ export function ENav({ mega, back, solid: solidProp = false }: { mega: EMega; ba
       style={{ paddingTop: "env(safe-area-inset-top)" }}
       onMouseLeave={leave}
     >
-      {/* božićna traka (Postavke → Božićna tema): iznad navigacije, na skrolu se sklopi */}
-      <XmasBar hidden={scrolled} />
+      {/* traka s obaviješću (Postavke → Traka na vrhu): iznad navigacije, na skrolu se sklopi */}
+      <ObavijestBar hidden={scrolled} />
       {/* ---------- računalo ---------- */}
       <div className="mx-auto hidden max-w-[1680px] grid-cols-[1fr_auto_1fr] items-center px-10 lg:grid" style={{ height: E_NAV_H }}>
         <Link href={`${E_BASE}/`} aria-label={tx.homeAria} className="justify-self-start">

@@ -263,7 +263,7 @@ export function SettingsForm() {
         <input type="date" value={s.christmasDeadline} onChange={setStr("christmasDeadline")} className={inp} />
         <p className="mt-2 text-[11px] text-[var(--a-text-3)]">Prikazuje se na traci („Naruči do …”) i u odbrojavanju. Nakon tog dana traka piše da narudžbe više ne stižu do Božića.</p>
       </Card>
-      <Card title="Traka obavijesti" hint="Žuta traka na vrhu shopa. Prazan tekst = zadane poruke koje se izmjenjuju.">
+      <Card title="Traka obavijesti" hint="Žuta traka na vrhu shopa. Prazan tekst = „Zagreb: dostava unutar 24 sata”.">
         <label className="mb-3 flex cursor-pointer items-center gap-2 text-[14px] text-[var(--a-text)]">
           <input type="checkbox" checked={s.announcementActive} onChange={(e) => setS((cur) => (cur ? { ...cur, announcementActive: e.target.checked } : cur))} className="h-4 w-4 accent-[#1d1d1f]" />
           Prikaži traku
