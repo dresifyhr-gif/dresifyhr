@@ -131,7 +131,7 @@ const jerseyMediaMap: Record<string, JerseyGalleryImage[]> = {
     { src: "/dresovi/real-mbappe-2526/front.jpg", altLabel: "Prednja i stražnja strana" }
   ],
   "real-mbappe-bijeli-2026": [
-    { src: "/dresovi/real-mbappe-bijeli-2026/front.jpg", altLabel: "Prednja i stražnja strana" }
+    { src: "/dresovi/real-mbappe-bijeli-2026/prednja-i-ledja.jpg", altLabel: "Prednja i stražnja strana" }
   ],
   "real-ronaldo-2014": [
     { src: "/dresovi/real-ronaldo-2014/front.jpg", altLabel: "Prednja i stražnja strana" }

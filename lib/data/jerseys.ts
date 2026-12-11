@@ -33,6 +33,7 @@ export type Jersey = {
   stock?: number;
   // Količina po veličini iz admina (npr. { S: 3, M: 5, L: 0 }); 0 = rasprodana veličina.
   sizeStock?: Record<string, number>;
+  toysStock?: number | null; // paket s dresom: broj setova igračaka (vodi se na paketu bez dresa, i kad je skriven)
 };
 
 // Puni statični katalog (uključuje i proizvode koji su preusmjereni). Za izlistavanje
@@ -125,7 +126,7 @@ const allJerseys: Jersey[] = [
 // Vrijedi i za custom proizvode iz admina (product-overrides ih filtrira istim setom).
 // manutd-sesko: isti dres kao custom "manchester-united-sesko" (ista slika, cijena,
 // veličine) → 308 na njega, da Google ne vidi dvije stranice istog proizvoda.
-export const REDIRECTED_PRODUCT_SLUGS = new Set<string>(["milan-ibrahimovic", "manutd-sesko"]);
+export const REDIRECTED_PRODUCT_SLUGS = new Set<string>(["milan-ibrahimovic", "manutd-sesko", "real-madrid-mbappe-nr10-bijeli-2026-27"]);
 
 // Katalog za izlistavanje (kartice, ItemList, sitemap, feedovi).
 export const jerseys: Jersey[] = allJerseys.filter((j) => !REDIRECTED_PRODUCT_SLUGS.has(j.slug));

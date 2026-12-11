@@ -451,17 +451,27 @@ function ProductRow({ p, sizes, onOpenImage, onSaved }: { p: Product; sizes: str
     const priceNum = price === "" ? null : Number(price.replace(",", "."));
     const stockNum = stock === "" ? null : Number(stock.replace(/[^0-9]/g, ""));
     const sizeStockNum: Record<string, number> = Object.fromEntries(sizeListEdit.filter((s) => (sizeStock[s] || "").trim() !== "").map((s) => [s, Number(sizeStock[s])]));
-    const res = await adminPost("/api/admin/products/", { slug: p.slug, klub, igrac, liga, images, price: priceNum, stock: stockNum, sizeStock: sizeStockNum, sizes: sizesChanged ? sizeListEdit : undefined, outOfStock: oos, soldOutSizes: soldSizes, hidden, badge, featured, description: descToSave });
+    const res = await adminPost("/api/admin/products/", { slug: p.slug, klub, igrac, liga, images, price: priceNum, stock: stockNum, sizeStock: sizeStockNum, sizes: sizesChanged ? sizeListEdit : undefined, outOfStock: oos, soldOutSizes: soldSizes, base: { sizeStock: p.sizeStock, soldOutSizes: p.soldOutSizes, outOfStock: p.outOfStock, stock: p.stock }, hidden, badge, featured, description: descToSave });
     setSaving(false);
     if (!res) return; // ne pokazuj lažni "✓" ako spremanje nije prošlo
+    // Server vraća stvarnu zalihu (prodaje/povrati iz međuvremena, maknuta oznaka "rasprodano").
+    const d = await res.json().catch(() => ({}));
+    const nextStock: Record<string, number> = d?.sizeStock ?? sizeStockNum;
+    const nextSold: string[] = d?.soldOutSizes ?? soldSizes;
+    const nextOos: string = d?.outOfStock ?? oos;
+    const nextTotal: number | null = d?.stock !== undefined ? d.stock : stockNum;
+    setStock(nextTotal == null ? "" : String(nextTotal));
+    setSizeStock(Object.fromEntries(sizeListEdit.map((s) => [s, nextStock[s] != null ? String(nextStock[s]) : ""])));
+    setSoldSizes(nextSold);
+    setOos(nextOos);
     // Javi roditelju novo stanje → tablica "Za nabavu", filteri i "fali" redak odmah točni.
     onSaved({
       slug: p.slug, klub, igrac, liga, images,
       image: images[0] ?? p.image,
       gallery: images.length ? images : p.gallery,
-      price: priceNum ?? p.price, stock: stockNum, sizeStock: sizeStockNum,
+      price: priceNum ?? p.price, stock: nextTotal, sizeStock: nextStock,
       sizeList: sizeListEdit.length ? sizeListEdit : p.sizeList,
-      outOfStock: oos, soldOutSizes: soldSizes, hidden, badge, featured, description: descToSave
+      outOfStock: nextOos, soldOutSizes: nextSold, hidden, badge, featured, description: descToSave
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);

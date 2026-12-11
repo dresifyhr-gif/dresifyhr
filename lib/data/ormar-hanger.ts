@@ -1159,9 +1159,9 @@ export const HANGER_IMAGES: Record<string, HangerImages> = {
   },
   "real-mbappe-bijeli-2026": {
     "kind": "dres",
-    "back": "/ormar/hanger/real-mbappe-bijeli-2026.webp",
-    "front": "/ormar/hanger-front/real-mbappe-bijeli-2026.webp",
-    "shorts": "/ormar/hlacice/real-mbappe-bijeli-2026.webp"
+    "back": "/ormar/hanger/real-madrid-mbappe-nr10-bijeli-2026-27.webp",
+    "front": "/ormar/hanger-front/real-madrid-mbappe-nr10-bijeli-2026-27.webp",
+    "shorts": "/ormar/hlacice/real-madrid-mbappe-nr10-bijeli-2026-27.webp"
   },
   "real-ramos-2018-cl": {
     "kind": "dres",

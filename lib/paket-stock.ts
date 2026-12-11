@@ -3,7 +3,7 @@
 // narudžba je skida s istog mjesta (lib/stock.ts). Tako se zadnji komad ne proda dvaput.
 // Set igračaka je isti u obje varijante: kad je paket bez dresa na 0, ni onaj s dresom se ne nudi.
 import { getJerseySizeOptions, type Jersey } from "@/lib/data/jerseys";
-import { isPaketKitSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
+import { isPaket, isPaketKitSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
 
 type Toys = { stock?: number | null; outOfStock?: string | null };
 
@@ -28,6 +28,29 @@ export function linkPaketStock(p: Jersey, jerseyOf: (slug: string) => Jersey | u
   }
 
   const toys = toysOf(paketBaseSlug(p.slug));
+  if (toys) out = { ...out, toysStock: toys.stock };
   if (toys && (toys.stock === 0 || toys.outOfStock === "all")) out = { ...out, outOfStock: "all" };
   return out;
+}
+
+// Cijela košarica odjednom: ista zaliha može biti tražena više puta (dva ista dresa, ili dres
+// zasebno i isti taj dres u setu). Svaki komad je zasebna stavka. Vraća nazive onoga čega nema dovoljno.
+export function cartShortages(items: { slug: string; size: string }[], productOf: (slug: string) => Jersey | undefined): string[] {
+  const wanted = new Map<string, number>();
+  const bad: string[] = [];
+  const take = (key: string, have: number | null | undefined, name: string) => {
+    const n = (wanted.get(key) ?? 0) + 1;
+    wanted.set(key, n);
+    // Jednom po zalihi, i samo kad nešto imamo (0 = rasprodano javlja osnovna provjera).
+    if (typeof have === "number" && have > 0 && n === have + 1) bad.push(`${name} (na zalihi ${have})`);
+  };
+  for (const it of items) {
+    const p = it.slug ? productOf(it.slug) : undefined;
+    if (!p) continue;
+    const name = `${p.klub} ${p.igrac}`.replace(/\s+/g, " ").trim();
+    if (it.size) take(`${paketJerseySlug(it.slug) ?? it.slug}|${it.size}`, p.sizeStock?.[it.size], `${name}, veličina ${it.size}`);
+    // Set igračaka je isti u paketu s dresom i bez njega.
+    if (isPaket(p)) take(paketBaseSlug(it.slug), isPaketKitSlug(it.slug) ? p.toysStock : p.stock, name);
+  }
+  return bad;
 }

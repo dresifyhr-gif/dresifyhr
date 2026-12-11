@@ -8,9 +8,10 @@ import { jerseys, adultSizes, kidSizes, streetwearSizes, getJerseyDescription, g
 import { COST_DRES_EUR, COST_PAKET_EUR, JERSEY_PRICE_EUR } from "@/lib/site";
 import { getSettingsFresh } from "@/lib/settings";
 import { isPaketKitSlug, isPaketSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
-import { customToJersey, linkPaketRow, type CustomRow } from "@/lib/data/product-overrides";
+import { customToJersey, linkPaketRow, overrideRowToJersey, type CustomRow } from "@/lib/data/product-overrides";
 import { getJerseyGallery } from "@/lib/data/jersey-media";
 import { HANGER_IMAGES } from "@/lib/data/ormar-hanger";
+import { applyStockForm } from "@/lib/sold-marks";
 import { repairText } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -245,6 +246,25 @@ export async function POST(request: Request) {
   const sizesIn: string[] | undefined = Array.isArray(body?.sizes)
     ? Array.from(new Set((body.sizes as unknown[]).map((s) => (typeof s === "string" ? s.trim().toUpperCase() : "")).filter((s): s is string => !!s && s.length <= 12))).slice(0, 40)
     : undefined;
+  // Što je obrazac učitao prije izmjene (stari klijent ga ne šalje → vrijedi cijelo poslano stanje).
+  const loaded = body?.base && typeof body.base === "object" ? body.base : null;
+  // Konačna zaliha: samo stvarne izmjene preko trenutnog stanja u bazi (lib/sold-marks.ts).
+  const stockFor = (product: Parameters<typeof applyStockForm>[0], allowed: Set<string>) => {
+    // Popis veličina kakav će biti NAKON spremanja (nova veličina mora biti u "djeca/odrasli").
+    const current = sizesIn === undefined ? product : { ...product, customSizes: sizesIn.length ? sizesIn : undefined };
+    const r = applyStockForm(
+      current,
+      { sizeStock: parseSizeStockObj(cleanSizeStock(body?.sizeStock, allowed)), soldOutSizes: sizes, outOfStock, stock: stockVal },
+      loaded && {
+        sizeStock: parseSizeStockObj(cleanSizeStock(loaded.sizeStock, allowed)),
+        soldOutSizes: Array.isArray(loaded.soldOutSizes) ? loaded.soldOutSizes.filter((x: unknown) => typeof x === "string") : [],
+        outOfStock: typeof loaded.outOfStock === "string" ? loaded.outOfStock : "",
+        stock: typeof loaded.stock === "number" ? loaded.stock : null
+      }
+    );
+    // Obrisana veličina ne ide ni u bazu ni natrag u obrazac (inače bi ponovni isti upis izgledao kao "bez izmjene").
+    return { ...r, sizeStock: parseSizeStockObj(cleanSizeStock(r.sizeStock, allowed)) };
+  };
   const hidden = body?.hidden === true;
   const badge = body?.badge === "bestseller" || body?.badge === "novo" ? body.badge : null;
   const featured = body?.featured === true;
@@ -266,7 +286,9 @@ export async function POST(request: Request) {
     const existingCustomSizes = custom.sizes ? custom.sizes.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
     const effectiveSizes = sizesIn !== undefined ? sizesIn : existingCustomSizes;
     const allowedSizes = new Set(effectiveSizes && effectiveSizes.length ? effectiveSizes : sizeListFor(customToJersey(custom)));
-    const sizeStockVal = cleanSizeStock(body?.sizeStock, allowedSizes);
+    // Paket s dresom: veličine se vode na dresu, a količina seta na paketu bez dresa — ovdje samo za čitanje.
+    const linked = !!paketJerseySlug(slug);
+    const next = linked ? null : stockFor(customToJersey(custom), allowedSizes);
     await prisma.customProduct.update({
       where: { slug },
       data: {
@@ -276,9 +298,8 @@ export async function POST(request: Request) {
         ...(igracIn ? { igrac: igracIn } : {}),
         ...(ligaIn ? { liga: ligaIn } : {}),
         ...(imagesIn ? { images: JSON.stringify(imagesIn) } : {}),
-        // Paket s dresom: veličine se vode na dresu, a količina seta na paketu bez dresa — ovdje samo za čitanje.
-        ...(paketJerseySlug(slug) ? {} : { stock: stockVal, sizeStock: sizeStockVal, soldOutSizes: sizes.join(",") }),
-        outOfStock,
+        ...(next ? { stock: next.stock, sizeStock: cleanSizeStock(next.sizeStock, allowedSizes), soldOutSizes: next.soldOutSizes.join(",") } : {}),
+        outOfStock: next ? next.outOfStock : outOfStock,
         ...(sizesIn !== undefined ? { sizes: sizesIn.length ? sizesIn.join(",") : null } : {}),
         hidden,
         badge,
@@ -287,7 +308,7 @@ export async function POST(request: Request) {
       }
     });
     revalidateTag("products"); // dućan pokaže promjenu ODMAH, ne za 60 s
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, ...next });
   }
 
   // Inače je katalog dres → ProductOverride.
@@ -298,7 +319,7 @@ export async function POST(request: Request) {
   const existingOvSizes = existingOv?.sizes ? existingOv.sizes.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
   const effectiveSizes = sizesIn !== undefined ? sizesIn : existingOvSizes;
   const allowedSizes = new Set(effectiveSizes && effectiveSizes.length ? effectiveSizes : sizeListFor(jersey));
-  const sizeStockVal = cleanSizeStock(body?.sizeStock, allowedSizes);
+  const next = stockFor(overrideRowToJersey(jersey, existingOv), allowedSizes);
 
   // Naziv/liga/slike: prazno = ostaje original iz kataloga (ne spremamo isti tekst bez potrebe).
   const klubVal = klubIn && klubIn !== repairText(jersey.klub) ? klubIn : null;
@@ -312,10 +333,10 @@ export async function POST(request: Request) {
     liga: ligaVal,
     ...(imagesVal !== undefined ? { images: imagesVal } : {}),
     price: priceVal,
-    stock: stockVal,
-    sizeStock: sizeStockVal,
-    outOfStock,
-    soldOutSizes: sizes.join(","),
+    stock: next.stock,
+    sizeStock: cleanSizeStock(next.sizeStock, allowedSizes),
+    outOfStock: next.outOfStock,
+    soldOutSizes: next.soldOutSizes.join(","),
     ...(sizesIn !== undefined ? { sizes: sizesIn.length ? sizesIn.join(",") : null } : {}),
     hidden,
     badge,
@@ -330,5 +351,5 @@ export async function POST(request: Request) {
   });
 
   revalidateTag("products"); // dućan pokaže promjenu ODMAH, ne za 60 s
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...next });
 }

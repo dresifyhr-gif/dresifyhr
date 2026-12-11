@@ -52,7 +52,7 @@ const PAKET_JERSEY: Record<string, string> = {
   "poklon-paket-ronaldo-real": "real-ronaldo-2018",
   "poklon-paket-messi-miami": "intermiami-messi-crni",
   "poklon-paket-messi-argentina": "argentina-messi-nr10-svjetski-prvak-2022",
-  "poklon-paket-mbappe-real": "real-madrid-mbappe-nr10-bijeli-2026-27",
+  "poklon-paket-mbappe-real": "real-mbappe-bijeli-2026",
   "poklon-paket-vini-jr": "brazil-vinitjr",
   "poklon-paket-yamal-barcelona": "barcelona-yamal-nr10-novi-domaci-2026-27",
   "poklon-paket-yamal-barcelona-crni": "barcelona-yamal-nr10-crni-specijalno-izdanje"

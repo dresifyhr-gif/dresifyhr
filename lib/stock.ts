@@ -1,8 +1,11 @@
 import "server-only";
 
 import { bustCache } from "@/lib/cache-tags";
+import { getJerseyBySlug } from "@/lib/data/jerseys";
+import { customRowToJersey, overrideRowToJersey } from "@/lib/data/product-overrides";
 import { isPaketKitSlug, isPaketSlug, paketBaseSlug, paketJerseySlug } from "@/lib/paket";
 import { prisma } from "@/lib/prisma";
+import { reopenSizes } from "@/lib/sold-marks";
 
 // Auto-smanjivanje zalihe po veličini nakon narudžbe — SAMO za veličine koje
 // imaju upisan broj (poznata zaliha). Veličine bez broja = nepoznato → NE dira.
@@ -57,7 +60,8 @@ async function adjustTotal(slug: string, qty: number, sign: 1 | -1): Promise<Adj
     if (typeof row?.stock !== "number") return "untracked";
     const next = nextCount(row.stock, qty, sign);
     if (next === null) return "empty";
-    await prisma.customProduct.update({ where: { slug }, data: { stock: next } });
+    // Vraćen set kad je bio na 0 → makni i oznaku "sve rasprodano" (kao kod veličina).
+    await prisma.customProduct.update({ where: { slug }, data: { stock: next, ...(sign > 0 && row.stock <= 0 ? { outOfStock: "" } : {}) } });
     return "changed";
   } catch (e) {
     console.error(`[stock] ${sign < 0 ? "decrement" : "increment"} failed`, slug, "(paket)", e);
@@ -69,13 +73,20 @@ async function adjustTotal(slug: string, qty: number, sign: 1 | -1): Promise<Adj
 // statični dres mijenja SAMO ako već postoji override sa sizeStock-om.
 async function adjustSize(slug: string, size: string, qty: number, sign: 1 | -1): Promise<Adjusted> {
   try {
-    const custom = await prisma.customProduct.findUnique({ where: { slug }, select: { sizeStock: true } });
-    const row = custom ?? (await prisma.productOverride.findUnique({ where: { slug }, select: { sizeStock: true } }));
+    const custom = await prisma.customProduct.findUnique({ where: { slug } });
+    const row = custom ?? (await prisma.productOverride.findUnique({ where: { slug } }));
     const s = parseStock(row?.sizeStock ?? null);
     if (typeof s[size] !== "number") return "untracked";
     const next = nextCount(s[size], qty, sign);
     if (next === null) return "empty";
-    const data = { sizeStock: JSON.stringify({ ...s, [size]: next }) };
+    // Vraćen komad veličine koja je bila na 0 → makni i oznaku "rasprodano", inače se ne bi prodavala.
+    const base = getJerseyBySlug(slug);
+    const product = sign > 0 && s[size] <= 0 ? (custom ? customRowToJersey(custom) : base && overrideRowToJersey(base, row)) : undefined;
+    const marks = product && reopenSizes(product, [size]);
+    const data = {
+      sizeStock: JSON.stringify({ ...s, [size]: next }),
+      ...(marks ? { soldOutSizes: marks.soldOutSizes.join(","), outOfStock: marks.outOfStock } : {})
+    };
     if (custom) await prisma.customProduct.update({ where: { slug }, data });
     else await prisma.productOverride.update({ where: { slug }, data });
     return "changed";

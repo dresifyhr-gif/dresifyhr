@@ -6,7 +6,7 @@ import type { Jersey } from "@/lib/data/jerseys";
 export const ORMAR_SLUGS: string[] = [
   "barcelona-yamal-nr10-novi-domaci-2026-27",
   "hrvatska-baturina-nr16-domaci-2026",
-  "real-madrid-mbappe-nr10-bijeli-2026-27",
+  "real-mbappe-bijeli-2026",
   "portugal-ronaldo-nr7-crveni-domaci",
   "ac-milan-leao-nr10-roza-plavi-gradient",
   "hrvatska-perisic",

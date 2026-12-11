@@ -150,6 +150,14 @@ function merge(j: Jersey, ov?: Override): Jersey {
   };
 }
 
+// Proizvod kakav je SADA u bazi (i kad je skriven), iz već dohvaćenog retka — za upis zalihe.
+export function customRowToJersey(row: unknown): Jersey {
+  return customToJersey(row as CustomRow);
+}
+export function overrideRowToJersey(j: Jersey, row: unknown): Jersey {
+  return merge(j, (row ?? undefined) as Override | undefined);
+}
+
 // Merge overrides onto a list of jerseys (for catalog / listings). Hidden/draft
 // products are removed from listings.
 export async function withOverrides(list: Jersey[]): Promise<Jersey[]> {

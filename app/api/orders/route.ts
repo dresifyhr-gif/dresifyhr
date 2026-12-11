@@ -14,6 +14,7 @@ import { getJerseyBySlug, getJerseySizeOptions, isPurchasable } from "@/lib/data
 import { isSizelessPaket } from "@/lib/paket";
 import { normalizeIgHandle, autoEnterGiveaway } from "@/lib/giveaway";
 import { sendCapiPurchase } from "@/lib/meta-capi";
+import { cartShortages } from "@/lib/paket-stock";
 import { decrementSizeStock } from "@/lib/stock";
 import { bustCache } from "@/lib/cache-tags";
 import { MIX_ADDON_PRICE_EUR, addonCount, addonsText, isMixEligible, stripAddonText, type MixAddons } from "@/lib/mix";
@@ -193,6 +194,24 @@ export async function POST(request: Request) {
           ok: false,
           code: "OUT_OF_STOCK",
           message: `Nažalost, u međuvremenu je rasprodano: ${unavailable.join(", ")}. Ukloni iz košarice ili odaberi drugu veličinu.`
+        },
+        { status: 409 }
+      );
+    }
+
+    // Ima ga, ali manje nego što je u košarici (npr. zadnji dres zasebno + isti dres u poklon paketu).
+    let short: string[] = [];
+    try {
+      short = cartShortages(payload!.items ?? [], (slug) => freshProducts.get(slug));
+    } catch {
+      // fail-open
+    }
+    if (short.length) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "OUT_OF_STOCK",
+          message: `Nemamo toliko komada: ${short.join(", ")}. Smanji količinu u košarici. Dres u poklon paketu broji se kao isti dres.`
         },
         { status: 409 }
       );
