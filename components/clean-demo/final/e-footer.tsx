@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/language-context";
 import { useWhatsAppUrl } from "@/contexts/shop-settings-context";
 import { INSTAGRAM_URL } from "@/lib/site";
 import type { Locale } from "@/lib/i18n";
+import { zagrebDostava } from "@/lib/dostava";
 
 /* E — tiho podnožje u četiri stupca (iz UI1): znak + rečenica · Trgovina · Pomoć · Kontakt.
    Prave rute: isti interni linkovi kao staro podnožje (popularne kolekcije, pravila
@@ -115,7 +116,10 @@ export function EFooter() {
       <div className="mx-auto flex max-w-[1280px] flex-col gap-3 border-t border-[#ffffff0d] px-4 py-6 text-[12.5px] text-white/35 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <span>© Dresify</span>
         <div className="flex items-center gap-6">
-          <span>{en ? "Cash on delivery · Delivery 2–5 days" : "Plaćanje pouzećem · Dostava 2–5 dana"}</span>
+          <span>
+            {en ? "Cash on delivery · Delivery 2–5 days" : "Plaćanje pouzećem · Dostava 2–5 dana"}
+            <span className="block text-white/60">{zagrebDostava(en)}</span>
+          </span>
           <LangSwitch locale={locale} setLocale={setLocale} />
         </div>
       </div>

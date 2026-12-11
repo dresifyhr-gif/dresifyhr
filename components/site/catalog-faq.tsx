@@ -13,7 +13,7 @@ export function CatalogFaq({ locale = "hr" }: { locale?: "hr" | "en" }) {
         { q: "Do you have cheap football jerseys?", a: "Yes — jerseys start from €20, among the most affordable in Croatia, for kids' and adult sizes." },
         { q: "Do you have kids' football jerseys?", a: "Yes, kids' sizes 104–176 (jersey + shorts) for all clubs and national teams, at the same €20 price." },
         { q: "What sizes do you offer?", a: "Kids' 104–176 and adult S–XL (national teams S–XXL)." },
-        { q: "How long is delivery and how do I pay?", a: "Delivery is 2–5 business days across Croatia and you pay cash on delivery — €7 shipping, free from €60." },
+        { q: "How long is delivery and how do I pay?", a: "Zagreb within 24 hours, the rest of Croatia in 2–5 business days, and you pay cash on delivery — €7 shipping, free from €60." },
         { q: "Are the jerseys good quality?", a: "Stitched player name and number, faithful to the original look, made of a light, breathable fabric." }
       ]
     : [
@@ -21,7 +21,7 @@ export function CatalogFaq({ locale = "hr" }: { locale?: "hr" | "en" }) {
         { q: "Imate li jeftine nogometne dresove?", a: "Da — dresovi su od 20 €, što je među najpovoljnijima u Hrvatskoj, za dječje i odrasle veličine." },
         { q: "Imate li dječje nogometne dresove?", a: "Da, dječje veličine 104–176 (dres + hlačice) za sve klubove i reprezentacije, po istoj cijeni od 20 €." },
         { q: "Koje veličine dresova nudite?", a: "Dječje 104–176 i odrasle S–XL (reprezentacije S–XXL)." },
-        { q: "Koliko traje dostava i kako plaćam?", a: "Dostava je 2–5 radnih dana po cijeloj Hrvatskoj, a plaćaš pouzećem pri preuzimanju — dostava 7 €, a registriranim kupcima besplatna od 60 €." },
+        { q: "Koliko traje dostava i kako plaćam?", a: "U Zagrebu dostavljamo unutar 24 sata, a u ostatku Hrvatske za 2–5 radnih dana. Plaćaš pouzećem pri preuzimanju — dostava 7 €, a registriranim kupcima besplatna od 60 €." },
         { q: "Jesu li dresovi kvalitetni?", a: "Ušiveno ime i broj igrača, vjerni originalnom izgledu, izrađeni od laganog i prozračnog materijala." }
       ];
 

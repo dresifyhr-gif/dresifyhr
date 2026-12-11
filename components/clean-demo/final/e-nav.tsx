@@ -18,6 +18,7 @@ import { CART_PAGE, CATALOG_PAGE } from "./cart/cart-css";
 import { LangSwitch } from "./e-footer";
 import { useEText } from "./e-i18n";
 import { XWordmark, XmasBar } from "./e-xmas";
+import { ZagrebDostava } from "@/components/site/zagreb-dostava";
 
 /* ------------------------------------------------------------------ */
 /*  E — navigacija dućana. Računalo: znak lijevo · rubrike u sredini    */
@@ -258,7 +259,10 @@ export function ENav({ mega, back, solid: solidProp = false }: { mega: EMega; ba
                   <ArrowRight strokeWidth={1.5} className="mb-3 h-7 w-7 text-[#e8ff3c] transition-transform duration-300 group-hover:translate-x-1.5" />
                 </Link>
               </div>
-              <p className="text-[13px] text-white/45">{en ? "Cash on delivery · Delivery 2–5 days" : "Plaćanje pouzećem · Dostava 2–5 dana"}</p>
+              <div className="text-[13px] text-white/45">
+                <p>{en ? "Cash on delivery · Delivery 2–5 days" : "Plaćanje pouzećem · Dostava 2–5 dana"}</p>
+                <p className="mt-1"><ZagrebDostava en={en} /></p>
+              </div>
             </div>
           </div>
         </div>

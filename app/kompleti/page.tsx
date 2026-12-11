@@ -84,7 +84,7 @@ export default async function KompletiPage() {
               Dostava i plaćanje pouzećem
             </h3>
             <p>
-              Šaljemo GLS kurirskom službom po cijeloj Hrvatskoj, rok isporuke je 2–5 radnih dana.
+              U Zagrebu dostavljamo <strong className="text-white">unutar 24 sata</strong>. U ostatak Hrvatske šaljemo GLS kurirskom službom, rok isporuke je 2–5 radnih dana.
               Plaćaš <strong className="text-white">pouzećem</strong> — tek kad ti paket stigne, ništa
               ne plaćaš unaprijed. Registriranim kupcima dostava je besplatna za narudžbe od 60 €. Ako ti komplet treba za
               točan datum (rođendan, turnir), javi nam rok pa ćemo se potruditi.

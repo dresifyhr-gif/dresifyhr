@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/contexts/language-context";
+import { ZAGREB_24H, ZAGREB_24H_EN } from "@/lib/dostava";
 
 /* Tekstovi naslovnice novog dizajna (scena, "Izdvojeno", katalog, navigacija), HR/EN — isti
    LanguageProvider / kolačić dresify_locale kao živa stranica. Engleski prati živu stranicu i
@@ -24,6 +25,7 @@ const HR = {
   viewJersey: "Pogledaj dres",
   viewTracksuit: "Pogledaj trenirku",
   codLine: "Plaćanje pouzećem · Dostava 2–5 dana",
+  zagreb: ZAGREB_24H,
   numberSr: (n: string | number) => `, broj ${n}`,
   kidsOnly: "Samo dječje",
   prev: "Prethodni dres",
@@ -116,6 +118,7 @@ const EN: EText = {
   viewJersey: "View jersey",
   viewTracksuit: "View tracksuit",
   codLine: "Cash on delivery · Delivery 2–5 days",
+  zagreb: ZAGREB_24H_EN,
   numberSr: (n: string | number) => `, number ${n}`,
   kidsOnly: "Kids only",
   prev: "Previous jersey",

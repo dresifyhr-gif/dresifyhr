@@ -118,7 +118,7 @@ export function ProductFaq({ product, locale = "hr" }: { product: Jersey; locale
         },
         {
           q: "How much is shipping and how long does it take?",
-          a: "Shipping is €7.00 across Croatia (free for orders from €60), dispatched in 2–5 business days via GLS."
+          a: "Shipping is €7.00 across Croatia (free for orders from €60), dispatched in 2–5 business days via GLS. Zagreb: delivery within 24 hours."
         },
         {
           q: "How do I pay?",
@@ -138,7 +138,7 @@ export function ProductFaq({ product, locale = "hr" }: { product: Jersey; locale
         },
         {
           q: "Koliko košta dostava i koliko traje?",
-          a: "Dostava je 7,00 € po cijeloj Hrvatskoj (besplatna za registrirane kupce na narudžbe od 60 €), uz isporuku 2–5 radnih dana putem GLS."
+          a: "Dostava je 7,00 € po cijeloj Hrvatskoj (besplatna za registrirane kupce na narudžbe od 60 €), uz isporuku 2–5 radnih dana putem GLS. U Zagrebu dostavljamo unutar 24 sata."
         },
         {
           q: "Kako plaćam poklon paket?",
@@ -156,7 +156,7 @@ export function ProductFaq({ product, locale = "hr" }: { product: Jersey; locale
         },
         {
           q: "How much is shipping and how long does it take?",
-          a: "Shipping is €7.00 across Croatia (free for orders from €60), dispatched in 2–5 business days via GLS."
+          a: "Shipping is €7.00 across Croatia (free for orders from €60), dispatched in 2–5 business days via GLS. Zagreb: delivery within 24 hours."
         },
         {
           q: `How do I pay for the ${klub} ${nounEn}?`,
@@ -178,7 +178,7 @@ export function ProductFaq({ product, locale = "hr" }: { product: Jersey; locale
         },
         {
           q: "Koliko košta dostava i koliko traje?",
-          a: "Dostava je 7,00 € po cijeloj Hrvatskoj (besplatna za registrirane kupce na narudžbe od 60 €), uz isporuku 2–5 radnih dana putem GLS."
+          a: "Dostava je 7,00 € po cijeloj Hrvatskoj (besplatna za registrirane kupce na narudžbe od 60 €), uz isporuku 2–5 radnih dana putem GLS. U Zagrebu dostavljamo unutar 24 sata."
         },
         {
           q: `Kako plaćam ${klub} ${noun === "trenirka" ? "trenirku" : noun}?`,

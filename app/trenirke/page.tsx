@@ -165,7 +165,7 @@ function TrenirkeSeo({ tone }: { tone: Tone }) {
             Dostava i plaćanje
           </h3>
           <p>
-            Šaljemo GLS kurirskom službom na svaku adresu u Hrvatskoj, rok je 2–5 radnih dana. Plaćaš{" "}
+            U Zagrebu dostavljamo <strong className="text-white">unutar 24 sata</strong>. U ostatak Hrvatske šaljemo GLS kurirskom službom na svaku adresu, rok je 2–5 radnih dana. Plaćaš{" "}
             <strong className={tone.strong}>pouzećem</strong> — tek kad ti paket stigne na vrata, ne unaprijed.
           </p>
           <h3 className={tone.h3}>

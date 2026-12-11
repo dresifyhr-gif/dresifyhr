@@ -637,6 +637,7 @@ function FocusDesk({ item, index, total, onOpen, onIntent }: FocusProps) {
           <ArrowRight strokeWidth={2} className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" />
         </Link>
         <p className="mt-3 text-[13px] text-white/50">{t.codLine}</p>
+        <p className="mt-1 text-[13px] font-semibold text-[#e8ff3c]">{t.zagreb}</p>
       </div>
     </div>
   );
@@ -698,6 +699,7 @@ function FocusMobile({ item, index, total, onOpen, onIntent }: FocusProps) {
         <ArrowRight strokeWidth={2} className="h-5 w-5" />
       </Link>
       <p className="mt-2.5 text-center text-[12.5px] text-white/45">{t.codLine}</p>
+      <p className="mt-1 text-center text-[12.5px] font-semibold text-[#e8ff3c]">{t.zagreb}</p>
     </div>
   );
 }

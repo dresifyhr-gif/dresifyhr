@@ -10,7 +10,7 @@ import { NOVI_DIZAJN } from "@/lib/novi-dizajn";
 export const metadata: Metadata = buildMetadata({
   title: "Dostava i zamjena",
   description:
-    "Sve o dostavi i zamjeni veličine: GLS dostava 2–5 radnih dana, plaćanje pouzećem, besplatna dostava od 60 € za registrirane, jednostavna zamjena veličine.",
+    "Sve o dostavi i zamjeni veličine: Zagreb unutar 24 sata, ostatak Hrvatske 2–5 radnih dana, plaćanje pouzećem, besplatna dostava od 60 € za registrirane, jednostavna zamjena veličine.",
   path: "/dostava-i-povrat"
 });
 
@@ -23,7 +23,7 @@ const deliveryItems = [
   {
     icon: Clock,
     title: "Rok isporuke",
-    text: "Narudžbe potvrđene radnim danom u pravilu šaljemo već sljedeći radni dan. Paket stiže za 2–5 radnih dana od potvrde narudžbe."
+    text: "Zagreb: dostava unutar 24 sata od potvrde narudžbe. Ostatak Hrvatske: narudžbe potvrđene radnim danom u pravilu šaljemo već sljedeći radni dan, a paket stiže za 2–5 radnih dana od potvrde narudžbe."
   },
   {
     icon: Mail,

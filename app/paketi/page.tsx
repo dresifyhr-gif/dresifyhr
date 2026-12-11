@@ -105,7 +105,7 @@ function PaketiSeo() {
         </p>
         <h3 className="pt-2 font-heading text-lg uppercase tracking-[0.04em] text-white">Dostava i plaćanje</h3>
         <p>
-          Šaljemo GLS kurirskom službom na svaku adresu u Hrvatskoj, rok je 2–5 radnih dana. Plaćaš{" "}
+          U Zagrebu dostavljamo <strong className="text-white">unutar 24 sata</strong>. U ostatak Hrvatske šaljemo GLS kurirskom službom na svaku adresu, rok je 2–5 radnih dana. Plaćaš{" "}
           <strong className="text-white">pouzećem</strong>, tek kad ti paket stigne na vrata. Osim paketa nudimo i{" "}
           <Link href="/dresovi" className="font-semibold text-[#e8ff3c] hover:underline">nogometne dresove</Link> te{" "}
           <Link href="/trenirke" className="font-semibold text-[#e8ff3c] hover:underline">trenirke</Link>.

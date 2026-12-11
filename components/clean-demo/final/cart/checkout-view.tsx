@@ -229,6 +229,7 @@ export function CheckoutView({ emptyFallback }: { emptyFallback?: ReactNode } = 
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-medium text-white">{T.deliveryOpt}</p>
                 <p className="mt-0.5 text-[13px] text-white/50">{T.deliverySub}</p>
+                <p className="mt-0.5 text-[13px] font-semibold text-[#e8ff3c]">{T.zagreb}</p>
               </div>
               <span className={cn("shrink-0 text-[15px] font-semibold tabular-nums", c.freeShipping ? "text-[#e8ff3c]" : "text-white")}>{shipText}</span>
             </div>

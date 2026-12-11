@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/contexts/language-context";
+import { ZAGREB_24H, ZAGREB_24H_EN } from "@/lib/dostava";
 
 /* Tekstovi košarice i blagajne, HR/EN (isti LanguageProvider / kolačić dresify_locale kao živo).
    Poruke koje su i na živoj blagajni samo hrvatske (strani broj, promo kodovi) ostaju u use-checkout.ts. */
@@ -76,6 +77,7 @@ const HR = {
   cityPh: "npr. Zagreb",
   deliveryOpt: "Dostava na adresu · pouzeće",
   deliverySub: "Plaćaš kad paket stigne · 2–5 dana",
+  zagreb: ZAGREB_24H,
   onlyHr: "Dostava samo unutar Hrvatske.",
   note: "Napomena (nije obavezno)",
   notePh: "npr. zvono ne radi, nazovi",
@@ -157,6 +159,7 @@ const EN: CartText = {
   cityPh: "e.g. Zagreb",
   deliveryOpt: "Home delivery · cash on delivery",
   deliverySub: "Pay when the parcel arrives · 2–5 days",
+  zagreb: ZAGREB_24H_EN,
   onlyHr: "Delivery within Croatia only.",
   note: "Note (optional)",
   notePh: "e.g. doorbell broken, please call",

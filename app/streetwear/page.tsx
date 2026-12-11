@@ -163,7 +163,7 @@ function StreetwearSeo({ tone }: { tone: Tone }) {
             Dostava i plaćanje
           </h3>
           <p>
-            Šaljemo GLS kurirskom službom na svaku adresu u Hrvatskoj, rok je 2–5 radnih dana.
+            U Zagrebu dostavljamo <strong className="text-white">unutar 24 sata</strong>. U ostatak Hrvatske šaljemo GLS kurirskom službom na svaku adresu, rok je 2–5 radnih dana.
             Plaćaš <strong className={tone.strong}>pouzećem</strong> — dakle tek kad ti paket stigne na vrata, ne unaprijed.
             Dostava je 7 €, a registriranim kupcima besplatna za narudžbe od 60 €.
           </p>

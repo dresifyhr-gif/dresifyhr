@@ -27,6 +27,7 @@ import { useImeText } from "./ime-i18n";
 import { ImePhotoStage, type MixFlyFrom } from "./ime-photo-stage";
 import { useArrival, useBackTransition } from "./ime-transition";
 import { CART_PAGE } from "./cart/cart-css";
+import { ZagrebDostava } from "@/components/site/zagreb-dostava";
 
 /* ------------------------------------------------------------------ */
 /*  Stranica dresa, demo "ime".                                         */
@@ -576,6 +577,9 @@ export function ImeProduct({ product, names, hanger, image, description, similar
             </div>
 
             <p data-stg style={{ ["--i" as string]: 6 }} className="mt-5 text-[13px] text-white/60">{T.codLine(SHIPPING_PRICE_LABEL)}</p>
+            <p data-stg style={{ ["--i" as string]: 6 }} className="mt-1.5 text-[13px]">
+              <ZagrebDostava en={en} />
+            </p>
             <p data-stg style={{ ["--i" as string]: 6 }} className="mt-1.5 text-[13px] text-white/40">
               {/* paket bez dresa nema veličine → nema ni zamjene veličine */}
               {paket && !paketKit ? null : <>{T.exchangeLine}{" "}</>}
@@ -661,7 +665,7 @@ export function ImeProduct({ product, names, hanger, image, description, similar
             </h2>
             <div className="mt-3 border-b border-[#ffffff14]">
               {[
-                ["Kada stiže paket?", "Dostava je 2–5 radnih dana po cijeloj Hrvatskoj (GLS). Čim paket krene, na email dobiješ broj za praćenje."],
+                ["Kada stiže paket?", "U Zagrebu dostavljamo unutar 24 sata, a u ostatku Hrvatske za 2–5 radnih dana (GLS). Čim paket krene, na email dobiješ broj za praćenje."],
                 ["Kako se plaća?", "Pouzećem — gotovinom pri preuzimanju paketa. Ništa ne plaćaš unaprijed."],
                 ["Koliko košta dostava?", `${SHIPPING_PRICE_LABEL} po cijeloj Hrvatskoj. Registriranim kupcima dostava je besplatna za narudžbe od 60 €.`],
                 ["Što ako veličina ne odgovara?", "Mijenjamo je za drugu veličinu: javi nam se unutar 14 dana od primitka paketa. Dres mora biti nenošen i neoštećen. Moguća je samo zamjena veličine."],

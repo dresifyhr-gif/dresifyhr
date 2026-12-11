@@ -228,7 +228,10 @@ export function CodReminder({ className }: { className?: string }) {
   return (
     <p className={cn("flex items-center justify-center gap-2 text-center text-[13px] text-white/55", className)}>
       <Banknote className="h-[15px] w-[15px] shrink-0 text-[#e8ff3c]/80" strokeWidth={1.7} />
-      <span>{T.cod}</span>
+      <span>
+        {T.cod}
+        <span className="mt-0.5 block font-semibold text-[#e8ff3c]">{T.zagreb}</span>
+      </span>
     </p>
   );
 }
